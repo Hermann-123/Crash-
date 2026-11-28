@@ -122,6 +122,11 @@ AUTH_STRAIGHT_WIN_MIN = float(os.getenv("AUTH_STRAIGHT_WIN_MIN", "71.0"))
 AUTH_PROBA_MAX = float(os.getenv("AUTH_PROBA_MAX", "88.0"))
 AUTH_MIN_COMBINED_PROB = float(os.getenv("AUTH_MIN_COMBINED_PROB", "0.31"))
 
+# ✅ SÉCURITÉ STRICTE MOINS DE 2.5 BUTS (ZONE ~1.50 UNIQUEMENT, REJET AUTOMATIQUE >= 2.00)
+UNDER25_MIN_ODD = float(os.getenv("UNDER25_MIN_ODD", "1.30"))
+UNDER25_MAX_ODD = float(os.getenv("UNDER25_MAX_ODD", "1.65"))
+UNDER25_MIN_PROBA = float(os.getenv("UNDER25_MIN_PROBA", "70.0"))
+
 DOUBLE_SCAN_POOL_SIZE = int(os.getenv("DOUBLE_SCAN_POOL_SIZE", "16"))
 DOUBLE_SCAN_STABILITY_DELTA = float(os.getenv("DOUBLE_SCAN_STABILITY_DELTA", "0.17"))
 DOUBLE_SCAN_MIN_STABLE = int(os.getenv("DOUBLE_SCAN_MIN_STABLE", "3"))
@@ -300,7 +305,7 @@ STATE = {
     "scan_lock": asyncio.Lock(), "verify_lock": asyncio.Lock(),
     "dixon_model": None, "last_scan_date": "", "last_score_check": None,
     "double_scan_status": "", "double_scan_stats": {},
-    "rejections": {"value": 0, "ev_coupon": 0, "auth_proba": 0, "pro_trap": 0, "unstable": 0, "no_real_odds": 0, "minor_league": 0},
+    "rejections": {"value": 0, "ev_coupon": 0, "auth_proba": 0, "pro_trap": 0, "unstable": 0, "no_real_odds": 0, "minor_league": 0, "under25_high_odd": 0},
 }
 
 TARGETS = []
@@ -1112,7 +1117,12 @@ def coupon_passes_ev(odds, prob, has_real_odds: bool = False):
 def passes_auth_proba_filter(proba, market_key: str = ""):
     if proba <= 0:
         return False
-    min_req = AUTH_STRAIGHT_WIN_MIN if market_key in ("victoire_home", "victoire_away") else AUTH_PROBA_MIN
+    if market_key == "under_2.5":
+        min_req = UNDER25_MIN_PROBA
+    elif market_key in ("victoire_home", "victoire_away"):
+        min_req = AUTH_STRAIGHT_WIN_MIN
+    else:
+        min_req = AUTH_PROBA_MIN
     ok = min_req <= proba <= AUTH_PROBA_MAX
     if not ok:
         STATE["rejections"]["auth_proba"] += 1
@@ -1556,6 +1566,10 @@ async def _enrich_selected_legs_ai(combo: tuple | list) -> bool:
             proba_pct = float(c.get("proba", 70.0))
             odd = float(c.get("odds", 1.35))
 
+            if mk == "under_2.5" and (odd < UNDER25_MIN_ODD or odd > UNDER25_MAX_ODD or odd >= 2.00):
+                print(f"  🛡️ Rejet final Under 2.5 ({md.home} vs {md.away}) : cote {odd} >= {UNDER25_MAX_ODD}")
+                return False
+
             if explain_selected_pick_with_gemini:
                 try:
                     _ensure_dixon_pred(md)
@@ -1737,11 +1751,11 @@ def _determine_match_scenario_pick(md: MatchData) -> Optional[dict]:
     if p_away > p_home and (g_h == 0 or g_a >= g_h - 0.04):
         scenario_candidates.append(("double_chance_X2", "dc_x2", "dc", f"Double Chance Nul ou {md.away} (X2)", p_x2, em_x2, 3))
 
-    # 3. Match fermé -> Moins de 2.5 buts ou Moins de 3.5 buts
-    if xg_total <= 2.25 or p_u25 >= 0.67:
-        scenario_candidates.append(("under_2.5", "under_2.5", "goals", "Moins de 2.5 buts", p_u25, em_u25, 3))
+    # 3. Match fermé -> Moins de 3.5 buts (prioritaire) ou Moins de 2.5 buts (très encadré, non favorisé)
     if xg_total <= 2.45 or p_u35 >= 0.75:
         scenario_candidates.append(("under_3.5", "under_3.5", "goals", "Moins de 3.5 buts", p_u35, em_u35, 2))
+    if xg_total <= 2.10 and p_u25 >= (UNDER25_MIN_PROBA / 100.0):
+        scenario_candidates.append(("under_2.5", "under_2.5", "goals", "Moins de 2.5 buts", p_u25, em_u25, 1))
 
     # 4. Match ouvert -> Plus de 2.5 buts ou Plus de 1.5 buts
     if xg_total >= 2.80 or p_o25 >= 0.67:
@@ -1777,11 +1791,19 @@ def _determine_match_scenario_pick(md: MatchData) -> Optional[dict]:
         odd = round(float(real_odd), 2)
         if odd < ODDS3_MIN_COTE_LEG:
             continue
+
+        # ✅ SÉCURITÉ STRICTE MOINS DE 2.5 : UNIQUEMENT ZONE ~1.50 (1.30 - 1.65), REJET AUTOMATIQUE SI >= 2.00
+        if mk == "under_2.5":
+            if odd < UNDER25_MIN_ODD or odd > UNDER25_MAX_ODD or odd >= 2.00:
+                STATE["rejections"]["under25_high_odd"] += 1
+                print(f"  🛡️ Sécurité Under 2.5 rejet ({md.home} vs {md.away}) : cote {odd} hors plage sûre ({UNDER25_MIN_ODD}-{UNDER25_MAX_ODD})")
+                continue
+
         if not passes_value_filter(prob, odd, True, emoji):
             continue
 
         consensus_val = 2 if emoji == "🤝🤝" else (1 if emoji == "🤝" else 0)
-        odd_fit = 1 if 1.24 <= odd <= 1.68 else 0
+        odd_fit = 1 if (1.24 <= odd <= 1.68 and mk != "under_2.5") else 0
         score = (scenario_fit + consensus_val + odd_fit, round(proba_pct, 1))
         if score > best_score:
             best_score = score
@@ -1834,7 +1856,7 @@ async def build_exclusive_vip_auth_coupon(enriched_pool: List[MatchData]) -> Tup
             vip_candidates.append(safe_pick)
 
     vip_candidates.sort(
-        key=lambda x: (compute_stakes_score(x["league"], x["ai"]), x["proba"]),
+        key=lambda x: (x.get("mk") != "under_2.5", compute_stakes_score(x["league"], x["ai"]), x["proba"]),
         reverse=True,
     )
     top_pool = vip_candidates[:20]
@@ -1851,8 +1873,10 @@ async def build_exclusive_vip_auth_coupon(enriched_pool: List[MatchData]) -> Tup
             if ODDS3_AUTH_MIN_COTE <= tot_o <= ODDS3_AUTH_MAX_COTE and tot_p >= AUTH_MIN_COMBINED_PROB:
                 if not coupon_passes_ev(tot_o, tot_p, has_real_odds=True):
                     continue
+                under25_count = sum(1 for c in combo if c.get("mk") == "under_2.5")
                 avg_conf = sum(c["proba"] for c in combo) / len(combo)
-                safety_rank = (tot_p, avg_conf)
+                # Priorise systématiquement les tickets sans Under 2.5
+                safety_rank = (-under25_count, round(tot_p, 3), avg_conf)
                 valid_combos.append((safety_rank, combo))
 
     valid_combos.sort(key=lambda item: item[0], reverse=True)
@@ -2022,7 +2046,7 @@ async def scan(force: bool = False) -> bool:
         STATE["odds_api_mode"] = odds_status
 
         for scan_attempt in range(2):
-            STATE["rejections"] = {"value": 0, "ev_coupon": 0, "auth_proba": 0, "pro_trap": 0, "unstable": 0, "no_real_odds": 0, "minor_league": 0}
+            STATE["rejections"] = {"value": 0, "ev_coupon": 0, "auth_proba": 0, "pro_trap": 0, "unstable": 0, "no_real_odds": 0, "minor_league": 0, "under25_high_odd": 0}
             enriched_pool = []
             if base_pool:
                 print(f"🎯 Top {min(len(base_pool), DOUBLE_SCAN_POOL_SIZE)} grandes affiches sélectionnées pour Double Analyse Gemini (passe {scan_attempt + 1})")
@@ -2268,6 +2292,9 @@ async def semaine_cmd(m: Message):
         if not is_real:
             continue
         odd = round(float(p.get("odd", 0)), 2)
+        pick_txt = (p.get("pick") or "").lower()
+        if ("moins de 2.5" in pick_txt or "under 2.5" in pick_txt) and (odd < UNDER25_MIN_ODD or odd > UNDER25_MAX_ODD or odd >= 2.00):
+            continue
         if passes_value_filter(prob, odd, True):
             p["odd"] = odd
             p["_stakes"] = compute_stakes_score(p.get("league", ""), p.get("ai", ""))
