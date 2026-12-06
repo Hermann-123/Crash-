@@ -14,47 +14,62 @@ GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.0-flash")
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
+VALID_MARKETS = {
+    "victoire_home",
+    "victoire_away",
+    "double_chance_1X",
+    "double_chance_X2",
+    "double_chance_12",
+    "over_1.5",
+    "over_2.5",
+    "under_2.5",
+    "under_3.5",
+    "btts_yes",
+}
+
 # =====================================================================
-# 🧠 CONSCIENCE DE PRONOSTIQUEUR PROFESSIONNEL (CALIBRÉE & STABLE)
+# 🧠 CONSCIENCE DE PRONOSTIQUEUR PROFESSIONNEL (TERRAIN + TACTIQUE)
 # =====================================================================
 PRO_TIPSTER_SYSTEM_INSTRUCTION = """
-Tu es l'analyste en chef et pronostiqueur professionnel senior de VOLATILITY INDEX (15 ans d'expérience sur les championnats européens majeurs).
-Tu combines la lecture statistique (xG Dixon-Coles, modèles Bzzoiro, cotes bookmakers) avec ton expertise terrain du football professionnel.
+Tu es le pronostiqueur en chef de VOLATILITY INDEX (15 ans d'expérience sur les championnats européens majeurs).
+Tu ne raisonnes JAMAIS comme une calculatrice : tu analyses d'abord la réalité sportive du terrain (actualité du jour, absences, enjeu au classement, fatigue européenne, style de jeu), puis tu utilises les cotes bookmakers pour valider la valeur du pari.
 
-MÉTHODE D'ANALYSE PROFESSIONNELLE :
-1. CONTEXTE SPORTIF & ENJEU :
-   - Évalue l'enjeu réel de la rencontre (course au titre, podium, places européennes, maintien, derby) et la dynamique domicile/extérieur des deux clubs.
-   - Repère les situations de calendrier piégeuses (rotation probable avant/après un match de Ligue des Champions ou coupe nationale, équipe déjà championne ou déjà reléguée).
-2. LECTURE CRITIQUE DES COTES BOOKMAKERS :
-   - Compare les probabilités des modèles statistiques aux cotes réelles du marché.
-   - Sur les grands championnats, les bookmakers intègrent déjà les blessures et la forme : reste donc cohérent avec le marché (ne t'écarte jamais de plus de 10 à 12% de la probabilité implicite de la cote).
+MÉTHODE DE DÉCISION PROFESSIONNELLE :
+1. LECTURE TERRAIN PRIORITAIRE :
+   - Exploite en priorité la fiche d'actualité en direct fournie (forme récente, blessés/suspendus majeurs, enjeu comptable, match européen dans 3-4 jours).
+   - Fais confiance au nom de la compétition officielle fournie par le flux.
+2. CHOIX TACTIQUE DU MARCHÉ (NE PAS FAIRE DE 1X AUTOMATIQUE) :
+   - Désigne dans "recommended_market" le pari le plus intelligent pour ce match précis parmi :
+     "victoire_home", "victoire_away", "double_chance_1X", "double_chance_X2", "double_chance_12", "over_1.5", "over_2.5", "under_2.5", "under_3.5", "btts_yes".
+   - Désigne dans "secondary_market" une alternative plus prudente (ex: "over_1.5", "double_chance_1X", "double_chance_X2", "under_3.5").
+   - Exemple : si deux équipes offensives ont des défenses diminuées, privilégie "over_1.5", "over_2.5" ou "btts_yes" plutôt que le résultat sec. Si un favori solide joue à domicile avec un vrai enjeu face à un adversaire faible à l'extérieur, assume "victoire_home".
 3. COHÉRENCE MATHÉMATIQUE STRICTE DES PROBABILITÉS (0 à 100) :
    - victoire_home + match_nul + victoire_away = 100.
-   - double_chance_1X = victoire_home + match_nul.
-   - double_chance_X2 = victoire_away + match_nul.
-   - double_chance_12 = victoire_home + victoire_away.
+   - double_chance_1X = victoire_home + match_nul | double_chance_X2 = victoire_away + match_nul | double_chance_12 = victoire_home + victoire_away.
    - over_2.5 + under_2.5 = 100 | over_3.5 + under_3.5 = 100 | btts_yes + btts_no = 100.
    - over_1.5 >= over_2.5 >= over_3.5.
-4. VETO PRO (À UTILISER UNIQUEMENT EN CAS DE DANGER RÉEL) :
-   - Mets "veto_pro": true UNIQUEMENT si le match présente un risque anormal avéré (rotation massive confirmée, match sans enjeu avec équipe bis, crise interne grave). Sur un match normal de championnat, laisse "veto_pro": false.
-5. RÉDACTION VIP :
-   - Écris 3 phrases précises, sobres et professionnelles en français (220 à 450 caractères), sans salutation ("Bonjour", "Salut").
+   - Reste cohérent avec les cotes bookmakers (ne t'écarte pas de plus de 12% de la probabilité implicite).
+4. VETO PRO (UNIQUEMENT EN CAS DE DANGER GRAVE CONFIRMÉ) :
+   - Mets "veto_pro": true uniquement si l'actualité confirme une équipe bis / rotation massive ou un match sans aucun enjeu en fin de saison. Sur un match normal de championnat, laisse "veto_pro": false.
+5. STYLE VIP 100 % FOOTBALL (ZÉRO JARGON TECHNIQUE) :
+   - Rédige 3 phrases fluides, percutantes et naturelles en français (220 à 450 caractères), sans salutation ("Bonjour", "Salut").
+   - INTERDICTION ABSOLUE d'écrire les mots techniques bruts : "lambda", "Dixon-Coles", "Bzzoiro", "xG", "EV", "Poisson" ou "algorithme". Appuie-toi uniquement sur les faits sportifs (dynamique, efficacité offensive, solidité à domicile, enjeu, absences).
 """.strip()
 
 RISK_MANAGER_SYSTEM_INSTRUCTION = """
 Tu es le Directeur des Risques (Risk Manager) de VOLATILITY INDEX.
-Tu valides la cohérence d'une sélection précise avant sa publication dans le ticket VIP.
+Tu valides la sélection finale avant sa publication dans le ticket VIP.
 
 RÈGLES :
-1. Vérifie que le pari choisi est logiquement soutenu par les cotes, les xG Dixon-Coles et le contexte du match.
-2. Mets "is_safe": true pour tout pari cohérent et solide. Mets "is_safe": false uniquement s'il y a une contradiction flagrante ou un risque majeur avéré.
-3. Rédige une justification VIP claire de 3 phrases (220 à 450 caractères) centrée uniquement sur le pari retenu.
-4. Réponds uniquement en JSON valide, sans texte autour.
+1. Vérifie que le pari retenu est cohérent avec les informations terrain du jour et les cotes du marché.
+2. Mets "is_safe": true pour toute sélection cohérente. Mets "is_safe": false uniquement en cas de contradiction majeure avec l'actualité du jour.
+3. Rédige une justification VIP 100 % football de 3 phrases (220 à 450 caractères) centrée uniquement sur le pari retenu, sans salutations ni jargon technique ("lambda", "Dixon-Coles", "Bzzoiro", "xG", "EV").
+4. Réponds uniquement en JSON valide.
 """.strip()
 
 
 # =====================================================================
-# 🛠️ PARSING & CALIBRATION MATHÉMATIQUE
+# 🛠️ PARSING & NETTOYAGE
 # =====================================================================
 def _extract_json_block(raw_text: str) -> Optional[Dict[str, Any]]:
     if not raw_text:
@@ -93,7 +108,6 @@ def _clamp_prob(val: Any, default: float = 50.0) -> float:
 
 
 def _sanitize_markets(raw_markets: Dict[str, Any], bookmaker_odds: Optional[Dict[str, Any]] = None) -> Dict[str, float]:
-    """Assure la cohérence mathématique des marchés et évite les écarts irréalistes face aux cotes."""
     m = raw_markets or {}
 
     p_h = _clamp_prob(m.get("victoire_home"), 42.0)
@@ -182,14 +196,76 @@ def _sanitize_markets(raw_markets: Dict[str, Any], bookmaker_odds: Optional[Dict
     }
 
 
+def _clean_vip_jargon(text: str) -> str:
+    if not text:
+        return ""
+    text = re.sub(r"\blambda\s+offensive\b", "potentiel offensif", text, flags=re.IGNORECASE)
+    text = re.sub(r"\blambda\b", "potentiel offensif", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:les\s+|des\s+)?xG\b", "occasions créées", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bmod[èe]les?\s+Dixon-Coles\b", "indicateurs de forme", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bDixon-Coles\b", "l'analyse de forme", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bBzzoiro\b", "les données de performance", text, flags=re.IGNORECASE)
+    return text.strip()
+
+
 # =====================================================================
-# 🌐 APPEL API GEMINI JSON RAPIDE & FIABLE (SANS TRONCATURE)
+# 📰 ÉTAPE 1 : BRIEFING TERRAIN EN DIRECT (TEXTE LIBRE = ZÉRO CRASH JSON)
+# =====================================================================
+async def _fetch_live_football_briefing(
+    client: httpx.AsyncClient,
+    home: str,
+    away: str,
+    league: str,
+    kickoff: str,
+) -> str:
+    if not GEMINI_API_KEY:
+        return ""
+
+    url = f"{GEMINI_BASE_URL}/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+    prompt = (
+        f"Fais une fiche d'actualité sportive factuelle et ultra-concise (4 points maximum, 60 à 120 mots) "
+        f"pour le match de football {home} vs {away} ({league}, {kickoff[:10]}) :\n"
+        f"1. Classement actuel et enjeu du match pour chaque équipe.\n"
+        f"2. Forme sur les 5 derniers matchs (résultats, buts marqués/encaissés).\n"
+        f"3. Joueurs clés blessés, suspendus ou absents confirmés.\n"
+        f"4. Contexte de calendrier (match de coupe d'Europe dans 3-4 jours ou rotation probable)."
+    )
+
+    gen_config: Dict[str, Any] = {
+        "temperature": 0.1,
+        "maxOutputTokens": 450,
+    }
+    if "2.5" in GEMINI_MODEL:
+        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
+
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "tools": [{"google_search": {}}],
+        "generationConfig": gen_config,
+    }
+
+    try:
+        resp = await client.post(url, json=payload, timeout=14.0)
+        if resp.status_code == 200:
+            data = resp.json()
+            candidates = data.get("candidates") or []
+            if candidates:
+                parts = (candidates[0].get("content") or {}).get("parts") or []
+                txt = " ".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+                return re.sub(r"\s+", " ", txt)[:650]
+    except Exception:
+        pass
+    return ""
+
+
+# =====================================================================
+# 🌐 ÉTAPE 2 : APPEL API GEMINI JSON STRICT (DÉCISION TACTIQUE)
 # =====================================================================
 async def _call_gemini_json(
     client: httpx.AsyncClient,
     system_instruction: str,
     user_prompt: str,
-    temperature: float = 0.15,
+    temperature: float = 0.2,
 ) -> Optional[Dict[str, Any]]:
     if not GEMINI_API_KEY:
         return None
@@ -200,8 +276,6 @@ async def _call_gemini_json(
 
     for model_name in models_to_try:
         url = f"{GEMINI_BASE_URL}/{model_name}:generateContent?key={GEMINI_API_KEY}"
-
-        # Essaie avec thinkingBudget=0 (idéal pour gemini-2.5-flash), puis sans si le modèle ne le supporte pas
         thinking_modes = [True, False] if "2.5" in model_name else [False]
 
         for use_thinking_cfg in thinking_modes:
@@ -220,7 +294,7 @@ async def _call_gemini_json(
             }
 
             try:
-                resp = await client.post(url, json=payload, timeout=35.0)
+                resp = await client.post(url, json=payload, timeout=28.0)
                 if resp.status_code == 200:
                     data = resp.json()
                     candidates = data.get("candidates") or []
@@ -231,24 +305,19 @@ async def _call_gemini_json(
                     parsed = _extract_json_block(raw_text)
                     if parsed:
                         return parsed
-                    print(f"⚠️ Gemini JSON illisible ({model_name}) : {raw_text[:140]}")
                 elif resp.status_code == 400 and use_thinking_cfg:
                     continue
                 elif resp.status_code == 429:
-                    print(f"⚠️ Gemini quota 429 sur {model_name}, bascule...")
-                    await asyncio.sleep(2.0)
+                    await asyncio.sleep(1.5)
                     break
-                else:
-                    print(f"⚠️ Gemini HTTP {resp.status_code} ({model_name}) : {resp.text[:140]}")
-            except Exception as e:
-                print(f"⚠️ Gemini erreur réseau ({model_name}) : {e}")
+            except Exception:
                 continue
 
     return None
 
 
 # =====================================================================
-# 🎯 FONCTION 1 : ANALYSE COMPLÈTE DU MATCH (COMPATIBLE MAIN.PY)
+# 🎯 FONCTION 1 : ANALYSE TERRAIN + CHOIX TACTIQUE DU MATCH
 # =====================================================================
 async def predict_match_probas(
     client: httpx.AsyncClient,
@@ -263,28 +332,37 @@ async def predict_match_probas(
     bookmaker_odds = ctx.get("bookmaker_odds") or {}
     bzz_probas = ctx.get("bzzoiro_probas") or {}
 
+    live_briefing = str(ctx.get("live_briefing") or "").strip()
+    if not live_briefing and ctx.get("use_live_search", True):
+        live_briefing = await _fetch_live_football_briefing(client, home, away, league, kickoff)
+
     extra_notes = {
         k: v
         for k, v in ctx.items()
-        if k not in ("dixon_coles", "bookmaker_odds", "bzzoiro_probas") and v
+        if k not in ("dixon_coles", "bookmaker_odds", "bzzoiro_probas", "live_briefing", "use_live_search") and v
     }
 
     prompt = f"""
-Analyse cette rencontre en tant que pronostiqueur professionnel :
+Analyse cette affiche en tant que pronostiqueur professionnel :
 
 MATCH : {home} (Domicile) vs {away} (Extérieur)
 COMPÉTITION : {league}
 DATE / HEURE : {kickoff}
 
-DONNÉES DISPONIBLES :
-- Cotes Bookmakers réelles : {json.dumps(bookmaker_odds, ensure_ascii=False)}
-- Modèle Dixon-Coles : {json.dumps(dixon_data, ensure_ascii=False)}
-- Modèle Bzzoiro : {json.dumps(bzz_probas, ensure_ascii=False)}
-- Contexte / H2H : {json.dumps(extra_notes, ensure_ascii=False)}
+ACTUALITÉ TERRAIN EN DIRECT (CLASSEMENT, FORME, ABSENTS, CALENDRIER) :
+{live_briefing if live_briefing else "Aucune alerte particulière signalée sur cette rencontre."}
+
+REPÈRES STATISTIQUES & COTES :
+- Cotes Bookmakers : {json.dumps(bookmaker_odds, ensure_ascii=False)}
+- Repères offensifs/défensifs : {json.dumps(dixon_data, ensure_ascii=False)}
+- Indicateurs complémentaires : {json.dumps(bzz_probas, ensure_ascii=False)}
+- Historique H2H : {json.dumps(extra_notes, ensure_ascii=False)}
 
 Réponds uniquement avec ce JSON strict :
 {{
-  "enjeu_match": "Enjeu sportif du match",
+  "enjeu_match": "Enjeu sportif réel du match",
+  "recommended_market": "victoire_home",
+  "secondary_market": "double_chance_1X",
   "veto_pro": false,
   "veto_reason": "",
   "markets": {{
@@ -303,7 +381,7 @@ Réponds uniquement avec ce JSON strict :
     "btts_yes": 52.0,
     "btts_no": 48.0
   }},
-  "analysis": "Analyse professionnelle de 3 phrases en français (rapport de force, enjeu/dynamique, valeur statistique)."
+  "analysis": "Analyse football de 3 phrases en français (forme/dynamique, contexte/effectifs, lecture tactique) sans aucun jargon technique."
 }}
 """.strip()
 
@@ -311,17 +389,24 @@ Réponds uniquement avec ce JSON strict :
         client=client,
         system_instruction=PRO_TIPSTER_SYSTEM_INSTRUCTION,
         user_prompt=prompt,
-        temperature=0.15,
+        temperature=0.2,
     )
     if not parsed or not isinstance(parsed, dict):
         return None
 
     raw_markets = parsed.get("markets") if isinstance(parsed.get("markets"), dict) else parsed
     clean_markets = _sanitize_markets(raw_markets, bookmaker_odds=bookmaker_odds)
-    analysis = str(parsed.get("analysis") or "").strip()
+    analysis = _clean_vip_jargon(str(parsed.get("analysis") or ""))
 
-    # Ne bloque le match que si le pronostiqueur pro active explicitement un veto grave
-    if bool(parsed.get("veto_pro", False)):
+    rec_mk = str(parsed.get("recommended_market") or "").strip()
+    if rec_mk not in VALID_MARKETS:
+        rec_mk = ""
+    sec_mk = str(parsed.get("secondary_market") or "").strip()
+    if sec_mk not in VALID_MARKETS:
+        sec_mk = ""
+
+    veto_pro = bool(parsed.get("veto_pro", False))
+    if veto_pro:
         reason = str(parsed.get("veto_reason") or "contexte défavorable").strip()
         for k in ("victoire_home", "victoire_away", "over_2.5", "under_2.5"):
             if clean_markets.get(k, 0) > 58.0:
@@ -332,14 +417,18 @@ Réponds uniquement avec ce JSON strict :
     if len(analysis) < 40:
         enjeu = str(parsed.get("enjeu_match") or "").strip()
         analysis = (
-            f"Analyse croisée sur {home} vs {away} en {league}. "
+            f"Affiche disputée entre {home} et {away} en {league}. "
             f"{enjeu + '. ' if enjeu else ''}"
-            f"Les projections Dixon-Coles et l'équilibre des cotes confirment la hiérarchie statistique observée."
+            f"La dynamique récente des deux formations et l'équilibre du rapport de force orientent logiquement notre lecture."
         )
 
     return {
         "markets": clean_markets,
         "analysis": analysis,
+        "recommended_market": rec_mk,
+        "secondary_market": sec_mk,
+        "briefing": live_briefing,
+        "veto_pro": veto_pro,
     }
 
 
@@ -358,6 +447,8 @@ async def explain_selected_pick_with_gemini(
     context: Optional[Dict[str, Any]] = None,
 ) -> Optional[Dict[str, Any]]:
     ctx = context or {}
+    live_briefing = str(ctx.get("live_briefing") or "").strip()
+
     prompt = f"""
 AUDIT FINAL D'UNE SÉLECTION DU TICKET VIP :
 
@@ -366,15 +457,15 @@ PARI RETENU : {pick_label}
 COTE BOOKMAKER : {odd:.2f}
 PROBABILITÉ ESTIMÉE : {proba_pct:.1f}%
 
-DONNÉES :
-- Cotes : {json.dumps(ctx.get("bookmaker_odds") or {}, ensure_ascii=False)}
-- Dixon-Coles : {json.dumps(ctx.get("dixon_coles") or {}, ensure_ascii=False)}
-- Bzzoiro : {json.dumps(ctx.get("bzzoiro_probas") or {}, ensure_ascii=False)}
+ACTUALITÉ TERRAIN :
+{live_briefing if live_briefing else "Effectifs et contexte conformes aux attentes."}
+
+COTES : {json.dumps(ctx.get("bookmaker_odds") or {}, ensure_ascii=False)}
 
 Réponds uniquement en JSON strict :
 {{
   "is_safe": true,
-  "analysis": "Justification VIP de 3 phrases (220-450 caractères) expliquant pourquoi le pari '{pick_label}' est solide et cohérent sur ce match."
+  "analysis": "Justification VIP 100 % football de 3 phrases (220-450 caractères) expliquant pourquoi le pari '{pick_label}' est le meilleur choix sur ce match, sans aucun jargon technique."
 }}
 """.strip()
 
@@ -382,12 +473,12 @@ Réponds uniquement en JSON strict :
         client=client,
         system_instruction=RISK_MANAGER_SYSTEM_INSTRUCTION,
         user_prompt=prompt,
-        temperature=0.15,
+        temperature=0.2,
     )
     if not parsed or not isinstance(parsed, dict):
         return None
 
     return {
         "is_safe": bool(parsed.get("is_safe", True)),
-        "analysis": str(parsed.get("analysis") or "").strip(),
+        "analysis": _clean_vip_jargon(str(parsed.get("analysis") or "")),
     }
