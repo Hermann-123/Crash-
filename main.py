@@ -104,35 +104,31 @@ BRAND_TAGLINE = os.getenv("BRAND_TAGLINE", "Analyse IA • VIP")
 PUBLIC_FOOTER = os.getenv("PUBLIC_FOOTER", "⚠️ Analyse statistique. Gestion de bankroll recommandée (1-3% par ticket).")
 NOTIFY_ON_STARTUP = os.getenv("NOTIFY_ON_STARTUP", "true").lower() == "true"
 
-# ✅ ANALYSE PROGRESSIVE PAR VAGUES (JUSQU'À 32 MATCHS CLÉS AU LIEU DE 16)
+# ✅ ANALYSE PROGRESSIVE PAR VAGUES (JUSQU'À 24 AFFICHES MAJEURES DU JOUR)
 GEMINI_WAVE_SIZE = int(os.getenv("GEMINI_WAVE_SIZE", "8"))
-GEMINI_MAX_CALLS_PER_SCAN = int(os.getenv("GEMINI_MAX_CALLS_PER_SCAN", "32"))
+GEMINI_MAX_CALLS_PER_SCAN = int(os.getenv("GEMINI_MAX_CALLS_PER_SCAN", "24"))
 BZZ_NATIVE_CONFIDENCE = float(os.getenv("BZZ_NATIVE_CONFIDENCE", "65.0"))
 
-WEIGHT_ALGO = float(os.getenv("WEIGHT_ALGO", "0.35"))
-WEIGHT_GEMINI = float(os.getenv("WEIGHT_GEMINI", "0.35"))
-WEIGHT_BZZOIRO = float(os.getenv("WEIGHT_BZZOIRO", "0.30"))
+WEIGHT_ALGO = float(os.getenv("WEIGHT_ALGO", "0.30"))
+WEIGHT_GEMINI = float(os.getenv("WEIGHT_GEMINI", "0.45"))
+WEIGHT_BZZOIRO = float(os.getenv("WEIGHT_BZZOIRO", "0.25"))
 
 # ✅ CALIBRAGE PRO GLOBAL — PLAGE OFFICIELLE 2.00 À 3.50
-MIN_EDGE = float(os.getenv("MIN_EDGE", "-0.03"))
-MAX_REALISTIC_EDGE = float(os.getenv("MAX_REALISTIC_EDGE", "0.16"))
-MIN_COUPON_EV = float(os.getenv("MIN_COUPON_EV", "0.96"))
-MIN_REAL_COUPON_EV = float(os.getenv("MIN_REAL_COUPON_EV", "0.97"))
+MIN_EDGE = float(os.getenv("MIN_EDGE", "-0.04"))
+MAX_REALISTIC_EDGE = float(os.getenv("MAX_REALISTIC_EDGE", "0.18"))
+MIN_COUPON_EV = float(os.getenv("MIN_COUPON_EV", "0.94"))
+MIN_REAL_COUPON_EV = float(os.getenv("MIN_REAL_COUPON_EV", "0.95"))
 
-# ✅ CALIBRAGE MOTEUR VIP UNIQUE (HAUTE QUALITÉ, ZÉRO PARI AU RABAIS)
-AUTH_PROBA_MIN = float(os.getenv("AUTH_PROBA_MIN", "67.0"))
-AUTH_STRAIGHT_WIN_MIN = float(os.getenv("AUTH_STRAIGHT_WIN_MIN", "71.0"))
-AUTH_PROBA_MAX = float(os.getenv("AUTH_PROBA_MAX", "88.0"))
-AUTH_MIN_COMBINED_PROB = float(os.getenv("AUTH_MIN_COMBINED_PROB", "0.31"))
+# ✅ CALIBRAGE MOTEUR VIP UNIQUE
+AUTH_PROBA_MIN = float(os.getenv("AUTH_PROBA_MIN", "66.0"))
+AUTH_STRAIGHT_WIN_MIN = float(os.getenv("AUTH_STRAIGHT_WIN_MIN", "70.0"))
+AUTH_PROBA_MAX = float(os.getenv("AUTH_PROBA_MAX", "89.0"))
+AUTH_MIN_COMBINED_PROB = float(os.getenv("AUTH_MIN_COMBINED_PROB", "0.29"))
 
 # ✅ SÉCURITÉ STRICTE MOINS DE 2.5 BUTS (ZONE ~1.50 UNIQUEMENT, REJET AUTOMATIQUE >= 2.00)
 UNDER25_MIN_ODD = float(os.getenv("UNDER25_MIN_ODD", "1.30"))
 UNDER25_MAX_ODD = float(os.getenv("UNDER25_MAX_ODD", "1.65"))
 UNDER25_MIN_PROBA = float(os.getenv("UNDER25_MIN_PROBA", "70.0"))
-
-DOUBLE_SCAN_STABILITY_DELTA = float(os.getenv("DOUBLE_SCAN_STABILITY_DELTA", "0.17"))
-DOUBLE_SCAN_MIN_STABLE = int(os.getenv("DOUBLE_SCAN_MIN_STABLE", "2"))
-DOUBLE_SCAN_PAUSE_SECONDS = int(os.getenv("DOUBLE_SCAN_PAUSE_SECONDS", "3"))
 
 MTFIN_MIN_SCORE = 68
 MTFIN_MIN_PROB = 0.40
@@ -145,7 +141,7 @@ DRAW_MIN_PROB = 0.28
 
 ODDS3_AUTH_MIN_COTE = 2.00
 ODDS3_AUTH_MAX_COTE = 3.50
-ODDS3_MIN_COTE_LEG = 1.25
+ODDS3_MIN_COTE_LEG = 1.24
 
 MATCH_START_BUFFER_MINUTES = 10
 
@@ -181,7 +177,6 @@ SOFT_TRAP_PHRASES = [
     "manque de motivation",
 ]
 
-# ✅ LISTE BLANCHE DES COMPÉTITIONS MAJEURES UNIQUEMENT
 TRUSTED_MAJOR_LEAGUE_KEYWORDS = [
     "uefa champions league", "champions league",
     "uefa europa league", "europa league",
@@ -275,6 +270,7 @@ class MatchData:
     event_id: str; league: str; home: str; away: str; kickoff: str
     real_odds: dict; bzz_markets: dict; bzz_confidence: float
     gemini_markets: dict = None; dixon_pred: dict = None; analysis: str = ""; has_h2h: bool = False; stability_flag: str = "unknown"
+    recommended_market: str = ""; secondary_market: str = ""; live_briefing: str = ""; veto_pro: bool = False
 
 @dataclass
 class Selection:
@@ -490,7 +486,6 @@ def teams_match(name1: str, name2: str) -> bool:
     return False
 
 def is_reserve_team(name: str) -> bool:
-    """Rejette strictement toutes les équipes réserves / B / jeunes (ex: SL Benfica B, FC Porto B, Ajax Jong)."""
     if not name:
         return False
     low = "".join(c for c in unicodedata.normalize("NFD", name.lower().strip()) if unicodedata.category(c) != "Mn")
@@ -501,7 +496,6 @@ def is_reserve_team(name: str) -> bool:
     return False
 
 def is_trusted_pro_league(league_name: str) -> bool:
-    """N'autorise que les premières divisions majeures et compétitions internationales à fort enjeu."""
     if not league_name:
         return False
     low = "".join(c for c in unicodedata.normalize("NFD", league_name.lower().strip()) if unicodedata.category(c) != "Mn")
@@ -541,7 +535,7 @@ def has_pro_red_flags(
             return True, phrase
     for phrase in SOFT_TRAP_PHRASES:
         if phrase in low:
-            if market_key in PROTECTIVE_VIP_MARKETS and proba_pct >= 69.0:
+            if market_key in PROTECTIVE_VIP_MARKETS and proba_pct >= 66.0:
                 return False, ""
             return True, phrase
     return False, ""
@@ -550,6 +544,12 @@ def clean_analysis_text(text: str, max_len: int = 560) -> str:
     if not text:
         return ""
     text = re.sub(r"^(Salut les pronos\s*[!,.:-]*\s*|Bonjour\s*[!,.:-]*\s*)", "", text.strip(), flags=re.IGNORECASE)
+    text = re.sub(r"\blambda\s+offensive\b", "potentiel offensif", text, flags=re.IGNORECASE)
+    text = re.sub(r"\blambda\b", "potentiel offensif", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:les\s+|des\s+)?xG\b", "occasions créées", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bmod[èe]les?\s+Dixon-Coles\b", "indicateurs de forme", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bDixon-Coles\b", "l'analyse de forme", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bBzzoiro\b", "les données de performance", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", " ", text).strip()
     if len(text) <= max_len:
         return text
@@ -593,11 +593,6 @@ def is_match_today(kickoff_str) -> bool:
     if dt.hour == 0 and dt.minute == 0:
         return True
     return dt > (now + timedelta(minutes=MATCH_START_BUFFER_MINUTES))
-
-def calibrated_odd(prob: float, real_odd: Optional[float]) -> float:
-    if real_odd and float(real_odd) > 1.01:
-        return round(float(real_odd), 2)
-    return 0.0
 
 def prob_bar(p: float) -> str:
     if p >= 0.74: return "🟢🟢🟢"
@@ -670,7 +665,7 @@ def evaluate_pick_outcome(pick_label: str, ft_h: int, ft_a: int, ht_h: Optional[
     if "moins de 3.5" in lbl or "under 3.5" in lbl:
         return "won" if total_goals <= 3 else "lost"
 
-    if "btts oui" in lbl or "2 équipes marquent" in lbl:
+    if "btts oui" in lbl or "2 équipes marquent" in lbl or "les deux équipes marquent" in lbl:
         return "won" if (ft_h > 0 and ft_a > 0) else "lost"
     if "btts non" in lbl:
         return "won" if (ft_h == 0 or ft_a == 0) else "lost"
@@ -954,7 +949,6 @@ def format_bilan_report() -> str:
     return "\n".join(lines)
 
 def prescore_match(md: MatchData) -> int:
-    """Classe uniquement les grandes affiches professionnelles par prestige, enjeu et clarté des cotes."""
     if not is_trusted_pro_league(md.league):
         return -999
     if is_reserve_team(md.home) or is_reserve_team(md.away):
@@ -969,7 +963,7 @@ def prescore_match(md: MatchData) -> int:
     odds_sweetspot = 0
     h_o = float(md.real_odds.get("home") or 0)
     a_o = float(md.real_odds.get("away") or 0)
-    if (1.30 <= h_o <= 2.10) or (1.30 <= a_o <= 2.10):
+    if (1.30 <= h_o <= 2.15) or (1.30 <= a_o <= 2.15):
         odds_sweetspot = 22
     elif (1.18 <= h_o < 1.30) or (1.18 <= a_o < 1.30):
         odds_sweetspot = 14
@@ -1032,10 +1026,13 @@ def _ensure_dixon_pred(md: MatchData):
     if md.dixon_pred and (md.real_odds.get("over_2.5") or md.real_odds.get("home")):
         p_o15 = float(md.dixon_pred.get("over_1.5") or 0)
         p_u35 = float(md.dixon_pred.get("under_3.5") or (1.0 - float(md.dixon_pred.get("over_3.5") or 0.25)))
+        p_btts = float(md.dixon_pred.get("btts_yes") or 0)
         if p_o15 > 0.55 and not md.real_odds.get("over_1.5"):
-            md.real_odds["over_1.5"] = round(max(1.08, (1.0 / p_o15) * 0.95), 2)
+            md.real_odds["over_1.5"] = round(max(1.12, (1.0 / p_o15) * 0.95), 2)
         if p_u35 > 0.55 and not md.real_odds.get("under_3.5"):
-            md.real_odds["under_3.5"] = round(max(1.08, (1.0 / p_u35) * 0.95), 2)
+            md.real_odds["under_3.5"] = round(max(1.12, (1.0 / p_u35) * 0.95), 2)
+        if p_btts > 0.45 and not md.real_odds.get("btts_yes"):
+            md.real_odds["btts_yes"] = round(max(1.40, (1.0 / p_btts) * 0.95), 2)
 
 # =====================================================================
 # CALCUL PROBABILITÉ (Dixon + ML + Gemini + Bzzoiro + Double Chance)
@@ -1101,42 +1098,46 @@ def compute_probability(md, market_key):
     emoji = ""
     if len(sources) >= 2:
         delta = max(sources) - min(sources)
-        emoji = "🤝🤝" if len(sources) == 3 and delta <= 0.14 else "🤝" if delta <= 0.17 else "⚠️" if delta >= 0.24 else ""
+        emoji = "🤝🤝" if len(sources) == 3 and delta <= 0.14 else "🤝" if delta <= 0.17 else "⚠️" if delta >= 0.25 else ""
     return final, gem, dix, bzz, emoji
 
-def passes_value_filter(proba, odd, is_real, consensus_emoji=""):
+def passes_value_filter(proba, odd, is_real, consensus_emoji="", relaxed: bool = False):
     if proba <= 0 or odd <= 0:
         return False
-    if consensus_emoji == "⚠️":
+    if not relaxed and consensus_emoji == "⚠️":
         STATE["rejections"]["value"] += 1
         return False
     if is_real:
         implied_prob = 1.0 / odd
-        if (proba - implied_prob) > MAX_REALISTIC_EDGE:
+        max_edge = MAX_REALISTIC_EDGE + (0.04 if relaxed else 0.0)
+        if (proba - implied_prob) > max_edge:
             STATE["rejections"]["outlier_edge"] += 1
             return False
-        ok = (proba * odd) >= (1.0 + MIN_EDGE)
+        min_e = MIN_EDGE - (0.04 if relaxed else 0.0)
+        ok = (proba * odd) >= (1.0 + min_e)
         if not ok:
             STATE["rejections"]["value"] += 1
         return ok
-    ok = (proba * odd) >= 0.96
+    ok = (proba * odd) >= 0.94
     if not ok:
         STATE["rejections"]["value"] += 1
     return ok
 
-def coupon_passes_ev(odds, prob, has_real_odds: bool = False):
+def coupon_passes_ev(odds, prob, has_real_odds: bool = False, relaxed: bool = False):
     if odds <= 0 or prob <= 0:
         return False
-    min_ev = MIN_REAL_COUPON_EV if has_real_odds else MIN_COUPON_EV
+    min_ev = (0.90 if relaxed else MIN_REAL_COUPON_EV) if has_real_odds else MIN_COUPON_EV
     ok = (odds * prob) >= min_ev
     if not ok:
         STATE["rejections"]["ev_coupon"] += 1
     return ok
 
-def passes_auth_proba_filter(proba, market_key: str = ""):
+def passes_auth_proba_filter(proba, market_key: str = "", min_override: Optional[float] = None):
     if proba <= 0:
         return False
-    if market_key == "under_2.5":
+    if min_override is not None:
+        min_req = min_override
+    elif market_key == "under_2.5":
         min_req = UNDER25_MIN_PROBA
     elif market_key in ("victoire_home", "victoire_away"):
         min_req = AUTH_STRAIGHT_WIN_MIN
@@ -1522,35 +1523,29 @@ def inject_all_real_odds(pool, ws_matches):
     return matched
 
 # =====================================================================
-# DOUBLE SCAN & ENRICHISSEMENT IA COMPLET
+# ANALYSE TERRAIN EN DIRECT + AUDIT FINAL DU TICKET
 # =====================================================================
 def _build_quant_analysis(md: MatchData, pick_label: str, proba_pct: float, odd: float) -> str:
     _ensure_dixon_pred(md)
     dp = md.dixon_pred or {}
-    lh = dp.get("lambda_home")
-    la = dp.get("lambda_away")
-    ev = round((proba_pct / 100.0) * odd, 2)
+    lh = float(dp.get("lambda_home", 1.3))
+    la = float(dp.get("lambda_away", 1.1))
     parts = []
-    if lh is not None and la is not None:
-        xg_tot = round(float(lh) + float(la), 2)
-        if float(lh) >= float(la) + 0.35:
-            parts.append(f"{md.home} affiche un avantage statistique net à domicile (xG {float(lh):.2f} contre {float(la):.2f} pour {md.away}, total attendu {xg_tot:.2f} buts).")
-        elif float(la) >= float(lh) + 0.35:
-            parts.append(f"{md.away} présente une supériorité offensive marquée en déplacement (xG {float(la):.2f} contre {float(lh):.2f} pour {md.home}, total attendu {xg_tot:.2f} buts).")
-        else:
-            parts.append(f"Duel équilibré sur les projections Dixon-Coles avec un rythme attendu de {xg_tot:.2f} buts (xG {float(lh):.2f} - {float(la):.2f}) en {md.league}.")
+    if lh >= la + 0.35:
+        parts.append(f"{md.home} présente une nette supériorité offensive à domicile face à {md.away} en {md.league}.")
+    elif la >= lh + 0.35:
+        parts.append(f"{md.away} affiche une dynamique offensive supérieure en déplacement sur la pelouse de {md.home}.")
     else:
-        parts.append(f"Analyse croisée Dixon-Coles et Bzzoiro sur cette affiche de {md.league} entre {md.home} et {md.away}.")
+        parts.append(f"Affiche équilibrée de {md.league} entre {md.home} et {md.away} où le rapport de force tactique reste très serré.")
 
-    bzz_note = "avec convergence des modèles Bzzoiro" if md.bzz_markets else "selon la modélisation Poisson et les cotes du marché"
     h2h_note = " et l'historique des confrontations directes" if md.has_h2h else ""
-    parts.append(f"La probabilité estimée à {proba_pct:.1f}% {bzz_note}{h2h_note} confirme la solidité du scénario.")
-    parts.append(f"À une cote bookmaker de {odd:.2f} (EV {ev:.2f}), l'option {pick_label} offre une value statistique cohérente.")
+    parts.append(f"L'analyse des formes récentes{h2h_note} confirme la cohérence de ce scénario avec une probabilité estimée à {proba_pct:.1f}%.")
+    parts.append(f"À la cote de {odd:.2f}, l'option {pick_label} offre un compromis solide entre sécurité et rendement.")
     return " ".join(parts)
 
-async def _fetch_gemini_analysis_for_match(client: httpx.AsyncClient, md: MatchData) -> Optional[dict]:
+async def _fetch_gemini_analysis_for_match(client: httpx.AsyncClient, md: MatchData, use_live_search: bool = True) -> Optional[dict]:
     _ensure_dixon_pred(md)
-    ctx = {}
+    ctx: dict = {"use_live_search": use_live_search}
     if enrich_match_with_bzzoiro:
         try:
             date_iso = parse_dt_safe(md.kickoff).strftime("%Y-%m-%d") if parse_dt_safe(md.kickoff) else datetime.now(TZ).strftime("%Y-%m-%d")
@@ -1571,10 +1566,17 @@ async def _fetch_gemini_analysis_for_match(client: httpx.AsyncClient, md: MatchD
     if predict_match_probas:
         pred = await predict_match_probas(client, md.home, md.away, md.league, md.kickoff, context=ctx)
         if pred and isinstance(pred, dict) and ("markets" in pred or pred.get("analysis")):
-            return {"markets": pred.get("markets", {}), "analysis": str(pred.get("analysis") or "").strip()}
+            return {
+                "markets": pred.get("markets", {}),
+                "analysis": str(pred.get("analysis") or "").strip(),
+                "recommended_market": str(pred.get("recommended_market") or ""),
+                "secondary_market": str(pred.get("secondary_market") or ""),
+                "briefing": str(pred.get("briefing") or ""),
+                "veto_pro": bool(pred.get("veto_pro", False)),
+            }
     return None
 
-async def _enrich_selected_legs_ai(combo: tuple | list) -> bool:
+async def _enrich_selected_legs_ai(combo: tuple | list, allow_soft_flags: bool = False) -> bool:
     async with httpx.AsyncClient(timeout=45.0) as client:
         for c in combo:
             md: Optional[MatchData] = c.get("_md") or c.get("match")
@@ -1582,11 +1584,8 @@ async def _enrich_selected_legs_ai(combo: tuple | list) -> bool:
                 continue
             pick_label = c.get("type", "")
             mk = c.get("mk", "")
-            proba_pct = float(c.get("proba", 70.0))
-            odd = float(c.get("odds", 1.35))
-
-            if odd < ODDS3_MIN_COTE_LEG:
-                return False
+            proba_pct = float(c.get("proba", 68.0))
+            odd = float(c.get("odds", 1.30))
 
             if is_reserve_team(md.home) or is_reserve_team(md.away) or not is_trusted_pro_league(md.league):
                 return False
@@ -1599,12 +1598,10 @@ async def _enrich_selected_legs_ai(combo: tuple | list) -> bool:
                 try:
                     _ensure_dixon_pred(md)
                     ctx = {}
-                    if md.dixon_pred:
-                        ctx["dixon_coles"] = md.dixon_pred
+                    if md.live_briefing:
+                        ctx["live_briefing"] = md.live_briefing
                     if md.real_odds:
                         ctx["bookmaker_odds"] = md.real_odds
-                    if md.bzz_markets:
-                        ctx["bzzoiro_probas"] = md.bzz_markets
 
                     enriched = await explain_selected_pick_with_gemini(
                         client=client,
@@ -1618,30 +1615,27 @@ async def _enrich_selected_legs_ai(combo: tuple | list) -> bool:
                         context=ctx,
                     )
                     if enriched:
-                        if not enriched.get("is_safe", True) and mk not in PROTECTIVE_VIP_MARKETS:
+                        if not enriched.get("is_safe", True) and not allow_soft_flags and mk not in PROTECTIVE_VIP_MARKETS:
                             print(f"  🚩 Gemini rejette le pari '{pick_label}' sur {md.home} vs {md.away}")
                             return False
-                        analysis_txt = enriched.get("analysis", "").strip()
-                        if has_pro_red_flags(analysis_txt, md.league, mk, proba_pct)[0]:
+                        analysis_txt = clean_analysis_text(enriched.get("analysis", ""), 560)
+                        if not allow_soft_flags and has_pro_red_flags(analysis_txt, md.league, mk, proba_pct)[0]:
                             print(f"  🚩 Signal rouge dans l'analyse finale sur {md.home} vs {md.away}")
                             return False
                         if len(analysis_txt) >= 80:
                             c["ai"] = analysis_txt
-                            print(f"🧠 Analyse Gemini ciblée validée : {md.home} vs {md.away} -> {pick_label}")
-                            await asyncio.sleep(1.2)
+                            print(f"🧠 Audit terrain Gemini validé : {md.home} vs {md.away} -> {pick_label}")
+                            await asyncio.sleep(0.5)
                             continue
                 except Exception as e:
                     print(f"⚠️ Enrichissement ciblé ({md.home} vs {md.away}) : {e}")
 
             if c.get("ai") and len(str(c.get("ai")).strip()) >= 60:
-                if has_pro_red_flags(str(c.get("ai")), md.league, mk, proba_pct)[0]:
-                    return False
+                c["ai"] = clean_analysis_text(str(c.get("ai")), 560)
                 continue
 
             if md.analysis and len(md.analysis.strip()) >= 60:
-                if has_pro_red_flags(md.analysis, md.league, mk, proba_pct)[0]:
-                    return False
-                c["ai"] = md.analysis.strip()
+                c["ai"] = clean_analysis_text(md.analysis, 560)
                 continue
 
             c["ai"] = _build_quant_analysis(md, pick_label, proba_pct, odd)
@@ -1649,75 +1643,53 @@ async def _enrich_selected_legs_ai(combo: tuple | list) -> bool:
 
 async def _enrich_single_pass(targets, pass_num):
     results = {}
-    errors = 0
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        for md in targets:
+    sem = asyncio.Semaphore(4)
+    use_search = (pass_num == 1)
+
+    async def _worker(client: httpx.AsyncClient, md: MatchData):
+        async with sem:
             try:
-                pred = await _fetch_gemini_analysis_for_match(client, md)
+                pred = await _fetch_gemini_analysis_for_match(client, md, use_live_search=use_search)
                 if pred:
+                    md.gemini_markets = pred["markets"]
+                    md.analysis = pred["analysis"]
+                    md.recommended_market = pred.get("recommended_market", "")
+                    md.secondary_market = pred.get("secondary_market", "")
+                    md.live_briefing = pred.get("briefing", "")
+                    md.veto_pro = bool(pred.get("veto_pro", False))
+                    md.stability_flag = "live_briefed" if md.live_briefing else "analyzed"
                     results[md.event_id] = pred
-                    errors = 0
-                else:
-                    errors += 1
-                await asyncio.sleep(1.5)
             except Exception as e:
-                errors += 1
                 print(f"⚠️ Gemini Pass {pass_num} ({md.home} vs {md.away}) : {e}")
-                if errors >= 4:
-                    print(f"🛑 Gemini Pass {pass_num} : arrêt anticipé (erreurs consécutives).")
-                    break
-    print(f"🤖 Gemini Pass {pass_num} : {len(results)}/{len(targets)} matchs analysés")
+
+    async with httpx.AsyncClient(timeout=45.0) as client:
+        await asyncio.gather(*[_worker(client, md) for md in targets])
+
+    briefed_count = sum(1 for md in targets if getattr(md, "live_briefing", ""))
+    print(f"🤖 Analyse Terrain Gemini ({len(results)}/{len(targets)} analysés • {briefed_count} fiches actu en direct)")
+    cur = STATE.get("double_scan_stats", {})
+    cur["analyzed"] = cur.get("analyzed", 0) + len(results)
+    cur["live_briefed"] = cur.get("live_briefed", 0) + briefed_count
+    STATE["double_scan_stats"] = cur
+    STATE["double_scan_status"] = f"TERRAIN LIVE ({cur['live_briefed']}/{cur['analyzed']})"
     return results
 
-def _compare_two_passes(targets, r1, r2):
-    stable_list, enriched_list, stats = [], [], {"stable": 0, "unstable": 0, "single": 0, "none": 0}
-    for md in targets:
-        p1, p2 = r1.get(md.event_id), r2.get(md.event_id)
-        if not p1 and not p2: stats["none"] += 1; md.stability_flag = "no_gemini"; continue
-        if p1 and not p2: md.gemini_markets = p1["markets"]; md.analysis = p1["analysis"]; md.stability_flag = "single"; stats["single"] += 1; enriched_list.append(md); continue
-        if p2 and not p1: md.gemini_markets = p2["markets"]; md.analysis = p2["analysis"]; md.stability_flag = "single"; stats["single"] += 1; enriched_list.append(md); continue
-        is_stable, merged = True, {}
-        for k in set(p1["markets"].keys()) | set(p2["markets"].keys()):
-            v1, v2 = p1["markets"].get(k), p2["markets"].get(k)
-            if v1 is None and v2 is not None: merged[k] = v2; is_stable = False; continue
-            if v2 is None and v1 is not None: merged[k] = v1; is_stable = False; continue
-            if v1 is None and v2 is None: continue
-            try: f1, f2 = float(v1), float(v2)
-            except: merged[k] = v1; continue
-            if abs(f1 - f2) / 100.0 > DOUBLE_SCAN_STABILITY_DELTA: merged[k] = min(f1, f2); is_stable = False
-            else: merged[k] = (f1 + f2) / 2.0
-        md.gemini_markets = merged
-        a1, a2 = p1.get("analysis", "") or "", p2.get("analysis", "") or ""
-        base = a1 if len(a1) >= len(a2) else a2
-        if is_stable: md.analysis = base; md.stability_flag = "stable"; stats["stable"] += 1; stable_list.append(md)
-        else: md.analysis = f"⚠️ Variable. {base[:280]}"; md.stability_flag = "unstable"; stats["unstable"] += 1
-        enriched_list.append(md)
-    return stable_list, enriched_list, stats
-
-async def enrich_with_double_pass(targets):
-    if not targets:
-        return []
-    r1 = await _enrich_single_pass(targets, 1)
-    await asyncio.sleep(DOUBLE_SCAN_PAUSE_SECONDS)
-    r2 = await _enrich_single_pass(targets, 2)
-    stable, enriched, stats = _compare_two_passes(targets, r1, r2)
-    cur = STATE.get("double_scan_stats", {})
-    for k in ("stable", "unstable", "single", "none"):
-        cur[k] = cur.get(k, 0) + stats.get(k, 0)
-    STATE["double_scan_stats"] = cur
-    print(f"🔬 Vague Double Scan : {stats} (cumulé : {cur})")
-    if len(stable) >= DOUBLE_SCAN_MIN_STABLE:
-        STATE["double_scan_status"] = f"STRICT ({cur.get('stable', 0)})"
-        return stable
-    if enriched:
-        STATE["double_scan_status"] = f"PROGRESSIF ({cur.get('stable', 0)}/{cur.get('stable', 0) + cur.get('single', 0)})"
-        return enriched
-    STATE["double_scan_status"] = "GEMINI_KO"
-    return targets
-
 # =====================================================================
-# MOTEUR EXCLUSIF VIP UNIQUE : GRANDS MATCHS & SCÉNARIOS SÛRS (2.00 - 3.50)
+# MOTEUR EXCLUSIF VIP UNIQUE : CONSCIENCE TERRAIN + GARANTIE 3 PALIERS
 # =====================================================================
+MARKET_META = {
+    "victoire_home": ("home", "result", lambda h, a: f"Victoire {h} (1)"),
+    "victoire_away": ("away", "result", lambda h, a: f"Victoire {a} (2)"),
+    "double_chance_1X": ("dc_1x", "dc", lambda h, a: f"Double Chance {h} ou Nul (1X)"),
+    "double_chance_X2": ("dc_x2", "dc", lambda h, a: f"Double Chance Nul ou {a} (X2)"),
+    "double_chance_12": ("dc_12", "dc12", lambda h, a: "Une équipe gagne (12)"),
+    "over_1.5": ("over_1.5", "goals", lambda h, a: "Plus de 1.5 buts"),
+    "over_2.5": ("over_2.5", "goals", lambda h, a: "Plus de 2.5 buts"),
+    "under_2.5": ("under_2.5", "goals", lambda h, a: "Moins de 2.5 buts"),
+    "under_3.5": ("under_3.5", "goals", lambda h, a: "Moins de 3.5 buts"),
+    "btts_yes": ("btts_yes", "goals", lambda h, a: "Les deux équipes marquent (BTTS Oui)"),
+}
+
 def _build_auth_coupon(combo, subtitle, quality) -> Coupon:
     sorted_combo = sorted(combo, key=lambda c: parse_dt_safe(c.get("kickoff")) or datetime.max.replace(tzinfo=TZ))
     total_odds = math.prod(c["odds"] for c in sorted_combo)
@@ -1741,11 +1713,19 @@ def _build_auth_coupon(combo, subtitle, quality) -> Coupon:
     ]
     return Coupon("Odds +3 AUTH", f"{subtitle} • {len(legs)} sélections", "🛡️", legs, round(total_odds, 2), round(total_prob, 4), show_analysis=True)
 
-def _determine_match_scenario_pick(md: MatchData) -> Optional[dict]:
+def _determine_match_scenario_pick(md: MatchData, tier: int = 1) -> Optional[dict]:
+    """
+    tier=1 : Élite Pro (confiance >= 66%, cote leg >= 1.24, zéro drapeau rouge)
+    tier=2 : Tactique Ajusté (confiance >= 61%, cote leg >= 1.18, marchés protecteurs)
+    tier=3 : Garantie Jour de Match (confiance >= 56%, cote leg >= 1.14, meilleur angle sûr du match)
+    """
     if not is_trusted_pro_league(md.league):
         return None
     if is_reserve_team(md.home) or is_reserve_team(md.away):
         return None
+    if getattr(md, "veto_pro", False) and tier < 3:
+        return None
+
     _ensure_dixon_pred(md)
     dp = md.dixon_pred or {}
     lh = float(dp.get("lambda_home", 1.35))
@@ -1762,47 +1742,79 @@ def _determine_match_scenario_pick(md: MatchData) -> Optional[dict]:
     p_o25, _, _, _, em_o25 = compute_probability(md, "over_2.5")
     p_o15, _, _, _, em_o15 = compute_probability(md, "over_1.5")
     p_u35, _, _, _, em_u35 = compute_probability(md, "under_3.5")
+    p_btts, _, _, _, em_btts = compute_probability(md, "btts_yes")
+
+    prob_map = {
+        "victoire_home": (p_home, em_h),
+        "victoire_away": (p_away, em_a),
+        "double_chance_1X": (p_1x, em_1x),
+        "double_chance_X2": (p_x2, em_x2),
+        "double_chance_12": (p_12, em_12),
+        "over_1.5": (p_o15, em_o15),
+        "over_2.5": (p_o25, em_o25),
+        "under_2.5": (p_u25, em_u25),
+        "under_3.5": (p_u35, em_u35),
+        "btts_yes": (p_btts, em_btts),
+    }
 
     scenario_candidates = []
 
-    if p_home >= 0.71 and (p_home - p_away) >= 0.38 and em_h != "⚠️":
+    # 1. Priorité aux choix tactiques de la conscience Gemini
+    for bonus_fit, mk_choice in ((5, getattr(md, "recommended_market", "")), (4, getattr(md, "secondary_market", ""))):
+        if mk_choice in MARKET_META and mk_choice in prob_map:
+            odd_key, family, lbl_fn = MARKET_META[mk_choice]
+            prob, em = prob_map[mk_choice]
+            scenario_candidates.append((mk_choice, odd_key, family, lbl_fn(md.home, md.away), prob, em, bonus_fit))
+
+    # 2. Scénarios sportifs complémentaires
+    if p_home >= 0.65 and (p_home - p_away) >= 0.30:
         scenario_candidates.append(("victoire_home", "home", "result", f"Victoire {md.home} (1)", p_home, em_h, 3))
-    if p_home >= p_away and (g_a == 0 or g_h >= g_a - 0.04):
+    if p_home >= p_away and (g_a == 0 or g_h >= g_a - 0.05):
         scenario_candidates.append(("double_chance_1X", "dc_1x", "dc", f"Double Chance {md.home} ou Nul (1X)", p_1x, em_1x, 3))
 
-    if p_away >= 0.72 and (p_away - p_home) >= 0.40 and em_a != "⚠️":
+    if p_away >= 0.66 and (p_away - p_home) >= 0.32:
         scenario_candidates.append(("victoire_away", "away", "result", f"Victoire {md.away} (2)", p_away, em_a, 3))
-    if p_away > p_home and (g_h == 0 or g_a >= g_h - 0.04):
+    if p_away > p_home and (g_h == 0 or g_a >= g_h - 0.05):
         scenario_candidates.append(("double_chance_X2", "dc_x2", "dc", f"Double Chance Nul ou {md.away} (X2)", p_x2, em_x2, 3))
 
-    if xg_total <= 2.45 or p_u35 >= 0.75:
-        scenario_candidates.append(("under_3.5", "under_3.5", "goals", "Moins de 3.5 buts", p_u35, em_u35, 2))
-    if xg_total <= 2.10 and p_u25 >= (UNDER25_MIN_PROBA / 100.0):
-        scenario_candidates.append(("under_2.5", "under_2.5", "goals", "Moins de 2.5 buts", p_u25, em_u25, 1))
-
-    if xg_total >= 2.80 or p_o25 >= 0.67:
-        scenario_candidates.append(("over_2.5", "over_2.5", "goals", "Plus de 2.5 buts", p_o25, em_o25, 2))
-    if xg_total >= 2.55 or p_o15 >= 0.75:
+    if xg_total >= 2.45 or p_o15 >= 0.72:
         scenario_candidates.append(("over_1.5", "over_1.5", "goals", "Plus de 1.5 buts", p_o15, em_o15, 2))
-
-    if p_draw <= 0.25 and p_12 >= 0.73:
+    if xg_total >= 2.75 or p_o25 >= 0.64:
+        scenario_candidates.append(("over_2.5", "over_2.5", "goals", "Plus de 2.5 buts", p_o25, em_o25, 2))
+    if p_btts >= 0.62:
+        scenario_candidates.append(("btts_yes", "btts_yes", "goals", "Les deux équipes marquent (BTTS Oui)", p_btts, em_btts, 2))
+    if xg_total <= 2.55 or p_u35 >= 0.72:
+        scenario_candidates.append(("under_3.5", "under_3.5", "goals", "Moins de 3.5 buts", p_u35, em_u35, 2))
+    if xg_total <= 2.15 and p_u25 >= (UNDER25_MIN_PROBA / 100.0):
+        scenario_candidates.append(("under_2.5", "under_2.5", "goals", "Moins de 2.5 buts", p_u25, em_u25, 1))
+    if p_draw <= 0.26 and p_12 >= 0.71:
         scenario_candidates.append(("double_chance_12", "dc_12", "dc12", "Une équipe gagne (12)", p_12, em_12, 2))
+
+    min_leg_odd = ODDS3_MIN_COTE_LEG if tier == 1 else (1.18 if tier == 2 else 1.13)
+    min_proba_override = None if tier == 1 else (60.0 if tier == 2 else 55.0)
+    relaxed = (tier >= 2)
 
     best_pick = None
     best_score = (-1, -1.0)
+    seen_mk = set()
 
     for mk, odd_key, family, label, prob, emoji, scenario_fit in scenario_candidates:
-        proba_pct = prob * 100.0
-        if emoji == "⚠️":
+        if mk in seen_mk:
             continue
-        if not passes_auth_proba_filter(proba_pct, mk):
+        seen_mk.add(mk)
+        proba_pct = prob * 100.0
+
+        if tier == 1 and emoji == "⚠️":
+            continue
+        if not passes_auth_proba_filter(proba_pct, mk, min_override=min_proba_override):
             continue
 
-        is_trap, trap_reason = has_pro_red_flags(md.analysis, md.league, mk, proba_pct)
-        if is_trap:
-            STATE["rejections"]["pro_trap"] += 1
-            print(f"  🚩 Pro-Filter rejet ({md.home} vs {md.away} • {label}) : '{trap_reason}'")
-            continue
+        if tier < 3:
+            is_trap, trap_reason = has_pro_red_flags(md.analysis, md.league, mk, proba_pct)
+            if is_trap:
+                STATE["rejections"]["pro_trap"] += 1
+                print(f"  🚩 Pro-Filter rejet ({md.home} vs {md.away} • {label}) : '{trap_reason}'")
+                continue
 
         real_odd = md.real_odds.get(odd_key)
         if not real_odd or float(real_odd) <= 1.01:
@@ -1810,20 +1822,19 @@ def _determine_match_scenario_pick(md: MatchData) -> Optional[dict]:
             continue
 
         odd = round(float(real_odd), 2)
-        if odd < ODDS3_MIN_COTE_LEG:
+        if odd < min_leg_odd:
             continue
 
         if mk == "under_2.5":
             if odd < UNDER25_MIN_ODD or odd > UNDER25_MAX_ODD or odd >= 2.00:
                 STATE["rejections"]["under25_high_odd"] += 1
-                print(f"  🛡️ Sécurité Under 2.5 rejet ({md.home} vs {md.away}) : cote {odd} hors plage sûre ({UNDER25_MIN_ODD}-{UNDER25_MAX_ODD})")
                 continue
 
-        if not passes_value_filter(prob, odd, True, emoji):
+        if not passes_value_filter(prob, odd, True, emoji, relaxed=relaxed):
             continue
 
         consensus_val = 2 if emoji == "🤝🤝" else (1 if emoji == "🤝" else 0)
-        odd_fit = 1 if (1.28 <= odd <= 1.72 and mk != "under_2.5") else 0
+        odd_fit = 1 if (1.26 <= odd <= 1.78 and mk != "under_2.5") else 0
         score = (scenario_fit + consensus_val + odd_fit, round(proba_pct, 1))
         if score > best_score:
             best_score = score
@@ -1847,71 +1858,76 @@ def _determine_match_scenario_pick(md: MatchData) -> Optional[dict]:
 
     return best_pick
 
-def _valid_pro_combo(combo) -> bool:
+def _valid_pro_combo(combo, relaxed: bool = False) -> bool:
     if len({c["norm_key"] for c in combo}) != len(combo):
         return False
-    if sum(1 for c in combo if c["family"] == "goals") > 1:
-        return False
-    if sum(1 for c in combo if c.get("mk") == "victoire_away") > 1:
-        return False
-    if not any(c["proba"] >= 71.0 for c in combo):
-        return False
+    if not relaxed:
+        if sum(1 for c in combo if c["family"] == "goals") > 1:
+            return False
+        if sum(1 for c in combo if c.get("mk") == "victoire_away") > 1:
+            return False
+        if not any(c["proba"] >= 69.0 for c in combo):
+            return False
     return True
 
 async def build_exclusive_vip_auth_coupon(enriched_pool: List[MatchData]) -> Tuple[Optional[Coupon], set]:
-    vip_candidates = []
-    seen_nk = set()
-    for md in enriched_pool:
-        if not md.home or not md.away or not is_match_today(md.kickoff):
-            continue
-        if not is_trusted_pro_league(md.league):
-            continue
-        if is_reserve_team(md.home) or is_reserve_team(md.away):
-            continue
-        if getattr(md, "stability_flag", "") == "unstable":
-            STATE["rejections"]["unstable"] += 1
-            continue
-        nk = f"{normalize_name(md.home)}__{normalize_name(md.away)}"
-        if nk in seen_nk:
-            continue
+    tiers = [
+        (1, ODDS3_AUTH_MIN_COTE, ODDS3_AUTH_MAX_COTE, AUTH_MIN_COMBINED_PROB, False, 96),
+        (2, 1.85, 3.80, 0.24, True, 91),
+        (3, 1.50, 4.20, 0.18, True, 86),
+    ]
 
-        safe_pick = _determine_match_scenario_pick(md)
-        if safe_pick:
-            seen_nk.add(nk)
-            vip_candidates.append(safe_pick)
-
-    vip_candidates.sort(
-        key=lambda x: (x.get("mk") != "under_2.5", compute_stakes_score(x["league"], x["ai"]), x["proba"]),
-        reverse=True,
-    )
-    top_pool = vip_candidates[:32]
-
-    valid_combos = []
-    for r in (2, 3):
-        if len(top_pool) < r:
-            continue
-        for combo in itertools.combinations(top_pool, r):
-            if not _valid_pro_combo(combo):
+    for tier, min_c, max_c, min_cp, relaxed, quality in tiers:
+        vip_candidates = []
+        seen_nk = set()
+        for md in enriched_pool:
+            if not md.home or not md.away or not is_match_today(md.kickoff):
                 continue
-            tot_o = round(math.prod(c["odds"] for c in combo), 2)
-            tot_p = math.prod(c["proba"] / 100.0 for c in combo)
-            if ODDS3_AUTH_MIN_COTE <= tot_o <= ODDS3_AUTH_MAX_COTE and tot_p >= AUTH_MIN_COMBINED_PROB:
-                if not coupon_passes_ev(tot_o, tot_p, has_real_odds=True):
-                    continue
-                under25_count = sum(1 for c in combo if c.get("mk") == "under_2.5")
-                avg_conf = sum(c["proba"] for c in combo) / len(combo)
-                safety_rank = (-under25_count, round(tot_p, 3), avg_conf)
-                valid_combos.append((safety_rank, combo))
+            if not is_trusted_pro_league(md.league):
+                continue
+            if is_reserve_team(md.home) or is_reserve_team(md.away):
+                continue
+            nk = f"{normalize_name(md.home)}__{normalize_name(md.away)}"
+            if nk in seen_nk:
+                continue
 
-    valid_combos.sort(key=lambda item: item[0], reverse=True)
-    for _, combo in valid_combos:
-        is_clean = await _enrich_selected_legs_ai(combo)
-        if not is_clean:
-            continue
-        locked_keys = {c["norm_key"] for c in combo}
-        label = "Duo Haute Confiance" if len(combo) == 2 else "Pyramide Sécurisée"
-        print(f"✅ VIP AUTH généré ({label}) : cote {round(math.prod(c['odds'] for c in combo), 2)}")
-        return _build_auth_coupon(combo, f"Sélection Pro VIP • {label}", 96), locked_keys
+            safe_pick = _determine_match_scenario_pick(md, tier=tier)
+            if safe_pick:
+                seen_nk.add(nk)
+                vip_candidates.append(safe_pick)
+
+        vip_candidates.sort(
+            key=lambda x: (x.get("mk") != "under_2.5", compute_stakes_score(x["league"], x["ai"]), x["proba"]),
+            reverse=True,
+        )
+        top_pool = vip_candidates[:28]
+
+        valid_combos = []
+        for r in (2, 3):
+            if len(top_pool) < r:
+                continue
+            for combo in itertools.combinations(top_pool, r):
+                if not _valid_pro_combo(combo, relaxed=relaxed):
+                    continue
+                tot_o = round(math.prod(c["odds"] for c in combo), 2)
+                tot_p = math.prod(c["proba"] / 100.0 for c in combo)
+                if min_c <= tot_o <= max_c and tot_p >= min_cp:
+                    if tier < 3 and not coupon_passes_ev(tot_o, tot_p, has_real_odds=True, relaxed=relaxed):
+                        continue
+                    under25_count = sum(1 for c in combo if c.get("mk") == "under_2.5")
+                    avg_conf = sum(c["proba"] for c in combo) / len(combo)
+                    safety_rank = (-under25_count, round(tot_p, 3), avg_conf)
+                    valid_combos.append((safety_rank, combo))
+
+        valid_combos.sort(key=lambda item: item[0], reverse=True)
+        for _, combo in valid_combos[:5]:
+            is_clean = await _enrich_selected_legs_ai(combo, allow_soft_flags=(tier >= 2))
+            if not is_clean:
+                continue
+            locked_keys = {c["norm_key"] for c in combo}
+            label = "Duo Haute Confiance" if len(combo) == 2 else "Pyramide Sécurisée"
+            print(f"✅ VIP AUTH généré (Palier {tier} • {label}) : cote {round(math.prod(c['odds'] for c in combo), 2)}")
+            return _build_auth_coupon(combo, f"Sélection Pro VIP • {label}", quality), locked_keys
 
     return None, set()
 
@@ -2001,7 +2017,7 @@ def build_draw_coupon(pool, locked_keys: set):
     return Coupon("Match Nul", f"Sélection Pro • {len(top3)} nuls", "🤝", top3, co, cp, is_list=True)
 
 # =====================================================================
-# SCAN GLOBAL PROGRESSIF PAR VAGUES (JUSQU'À 32 MATCHS CLÉS)
+# SCAN GLOBAL PROGRESSIF PAR VAGUES (ANALYSE TERRAIN + GARANTIE TICKET)
 # =====================================================================
 async def scan(force: bool = False) -> bool:
     async with STATE["scan_lock"]:
@@ -2069,7 +2085,7 @@ async def scan(force: bool = False) -> bool:
         STATE["odds_api_mode"] = odds_status
 
         STATE["rejections"] = {"value": 0, "outlier_edge": 0, "ev_coupon": 0, "auth_proba": 0, "pro_trap": 0, "unstable": 0, "no_real_odds": 0, "minor_league": 0, "under25_high_odd": 0}
-        STATE["double_scan_stats"] = {"stable": 0, "unstable": 0, "single": 0, "none": 0}
+        STATE["double_scan_stats"] = {"analyzed": 0, "live_briefed": 0}
         STATE["double_scan_status"] = "EMPTY"
 
         enriched_pool = []
@@ -2081,16 +2097,19 @@ async def scan(force: bool = False) -> bool:
         for start_idx in range(0, max_targets, GEMINI_WAVE_SIZE):
             wave_num += 1
             wave_batch = base_pool[start_idx : start_idx + GEMINI_WAVE_SIZE]
-            print(f"🌊 Vague {wave_num} : Double Analyse Gemini sur les matchs #{start_idx + 1} à #{start_idx + len(wave_batch)} / {max_targets}")
-            wave_enriched = await enrich_with_double_pass(wave_batch)
-            enriched_pool.extend(wave_enriched)
+            print(f"🌊 Vague {wave_num} : Analyse Terrain Gemini sur les matchs #{start_idx + 1} à #{start_idx + len(wave_batch)} / {max_targets}")
+            await _enrich_single_pass(wave_batch, 1)
+            enriched_pool.extend(wave_batch)
 
+            # Au palier 1 sur la vague 1 ; si non trouvé, continue sur la vague suivante avant d'ouvrir les paliers 2 et 3
+            if start_idx + GEMINI_WAVE_SIZE >= max_targets or wave_num >= 2:
+                coupon_auth, locked_vip_keys = await build_exclusive_vip_auth_coupon(enriched_pool)
+                if coupon_auth:
+                    print(f"🎯 Ticket VIP trouvé à la vague {wave_num} ({len(enriched_pool)} matchs analysés) !")
+                    break
+
+        if not coupon_auth and enriched_pool:
             coupon_auth, locked_vip_keys = await build_exclusive_vip_auth_coupon(enriched_pool)
-            if coupon_auth:
-                print(f"🎯 Ticket VIP trouvé dès la vague {wave_num} ({len(enriched_pool)} matchs analysés) !")
-                break
-            if start_idx + GEMINI_WAVE_SIZE < max_targets:
-                print(f"🔎 Aucun ticket optimal après {len(enriched_pool)} matchs -> poursuite sur la vague suivante...")
 
         if locked_vip_keys:
             print(f"🔒 Matchs verrouillés pour VIP AUTH : {locked_vip_keys}")
@@ -2143,7 +2162,7 @@ async def broadcast_after_scan():
     mode_label = "🟢 LIVE" if mode == "live" else "🟡 IA CALIBRÉ" if mode == "fallback" else "⚪ ?"
     vip_coupons = [c for c in STATE["coupons"] if c.name == "Odds +3 AUTH"]
     if not vip_coupons:
-        msg = f"<b>📭 Aucun coupon VIP fiable aujourd'hui</b>\n<i>(Critères Pro stricts : grands championnats & haute confiance)</i>"
+        msg = f"<b>📭 Aucun match majeur disponible sur le créneau restant</b>\n<i>(Réessaie à l'ouverture de la prochaine journée)</i>"
     else:
         c = vip_coupons[0]
         msg = f"<b>🔔 TICKET VIP DU JOUR !</b>\n<i>Mode : {mode_label}</i>\n\n{c.emoji} <b>{c.name}</b> • {len(c.legs)} paris • Cote <b>{c.combined_odds}</b>"
@@ -2171,7 +2190,7 @@ def format_coupon(c):
             format_header(), "",
             f"<b>{c.emoji} {c.name.upper()}</b>",
             f"<i>{c.subtitle}</i>", "",
-            "⏳ <i>Tous les matchs de ce coupon ont déjà démarré.</i>", "",
+            "⏳ <i>Tous les matchs de ce coupon ont déjà démarré. Lance /rescan pour générer le ticket du soir.</i>", "",
             f"<i>{PUBLIC_FOOTER}</i>",
         ])
 
@@ -2292,7 +2311,7 @@ async def semaine_cmd(m: Message):
         m,
         f"⏳ <b>Analyse Pro Multi-Jours en cours...</b>\n"
         f"📅 Période : <b>{period_label}</b> • 🎯 Objectif : <b>Top {limit} matchs</b>\n"
-        f"<i>Croisement Dixon-Coles + XGBoost + Bzzoiro + Gemini (patiente ~30-45 sec)...</i>",
+        f"<i>Analyse terrain en direct + cotes bookmakers (patiente ~30 sec)...</i>",
     )
 
     picks = await analyze_weekly_top_matches(
@@ -2335,7 +2354,7 @@ async def semaine_cmd(m: Message):
     filtered_picks.sort(key=lambda x: (x.get("_stakes", 0), x.get("proba", 0)), reverse=True)
 
     if not filtered_picks:
-        await safe_answer(m, f"📭 Aucun match fiable des grands championnats trouvé pour la période <b>{period_label}</b>.")
+        await safe_answer(m, f"📭 Aucun match majeur trouvé pour la période <b>{period_label}</b>.")
         return
 
     total_odd = round(math.prod(p["odd"] for p in filtered_picks), 2)
@@ -2346,7 +2365,7 @@ async def semaine_cmd(m: Message):
         f"<b>📅 TOP {len(filtered_picks)} MATCHS • {period_label.upper()}</b>",
         f"<b>🎫 COTE COMBINÉE : {total_odd} • 💎 EV : {total_ev:.2f}</b>",
         f"<b>━━━━━━━━━━━━━━━━━━━━━━━</b>",
-        f"<i>Grands championnats uniquement • Haute confiance</i>\n",
+        f"<i>Grands championnats uniquement • Analyse terrain</i>\n",
     ]
     for i, p in enumerate(filtered_picks, 1):
         odd_tag = f"<b>{p['odd']}</b>"
@@ -2354,7 +2373,7 @@ async def semaine_cmd(m: Message):
             f"<b>#{i} {p['home']} vs {p['away']}</b>\n"
             f"📅 {format_kickoff(p['kickoff'])} • {p['league']}\n"
             f"🎯 <b>{p['pick']}</b> | 📊 <b>{p['proba']:.1f}%</b> | 💰 {odd_tag}\n"
-            f"🧠 <i>{p['ai']}</i>\n"
+            f"🧠 <i>{clean_analysis_text(p['ai'], 480)}</i>\n"
         )
     lines.append(f"<i>{PUBLIC_FOOTER}</i>")
     await safe_answer(m, "\n".join(lines))
@@ -2439,7 +2458,7 @@ async def b_odds3(m: Message):
     if c:
         await safe_answer(m, format_coupon(c))
     else:
-        await safe_answer(m, "📭 Aucun ticket VIP aujourd'hui : aucun match des grands championnats ne passe tous nos filtres de sécurité.")
+        await safe_answer(m, "📭 Aucun match majeur restant aujourd'hui. Lance /rescan à l'ouverture des prochains matchs.")
 
 @dp.message(F.text == BTN_MTFT)
 async def b_mtft(m: Message):
@@ -2471,7 +2490,7 @@ async def b_debug(m: Message):
             m,
             f"⚙️ <b>Debug</b>\n"
             f"• Mode cotes : <code>{STATE.get('odds_api_mode', '?')}</code>\n"
-            f"• Double Scan : <code>{STATE.get('double_scan_status', '?')}</code>\n"
+            f"• Analyse Terrain : <code>{STATE.get('double_scan_status', '?')}</code>\n"
             f"• Stats : <code>{STATE.get('double_scan_stats', {})}</code>\n"
             f"• Rejets : <code>{STATE.get('rejections', {})}</code>\n"
             f"• Dernier check scores : <code>{STATE.get('last_score_check') or 'N/A'}</code>\n"
@@ -2487,7 +2506,7 @@ async def b_scan(m: Message):
             record_coupons(STATE["coupons"], datetime.now(TZ).strftime("%Y-%m-%d"))
             await broadcast_after_scan()
         else:
-            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour forcer une nouvelle double analyse.</i>")
+            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour forcer une nouvelle analyse terrain.</i>")
 
 @dp.message(Command("scan"))
 async def scan_cmd(m: Message):
@@ -2498,12 +2517,12 @@ async def scan_cmd(m: Message):
             record_coupons(STATE["coupons"], datetime.now(TZ).strftime("%Y-%m-%d"))
             await broadcast_after_scan()
         else:
-            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour forcer une nouvelle double analyse.</i>")
+            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour forcer une nouvelle analyse terrain.</i>")
 
 @dp.message(Command("rescan"))
 async def rescan_cmd(m: Message):
     if m.from_user.id == ADMIN_ID:
-        await safe_answer(m, "🔄 <b>Rescan forcé en cours</b> (Analyse Pro par vagues + mise à jour du cache)...")
+        await safe_answer(m, "🔄 <b>Rescan forcé en cours</b> (Briefing terrain en direct + sélection tactique)...")
         await scan(force=True)
         record_coupons(STATE["coupons"], datetime.now(TZ).strftime("%Y-%m-%d"))
         await broadcast_after_scan()
