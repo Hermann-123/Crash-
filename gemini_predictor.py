@@ -28,32 +28,31 @@ VALID_MARKETS = {
 }
 
 # =====================================================================
-# 🧠 CONSCIENCE DE PRONOSTIQUEUR PROFESSIONNEL (TERRAIN + TACTIQUE)
+# 🧠 CONSCIENCE DE PRONOSTIQUEUR PROFESSIONNEL (STABLE & TERRAIN)
 # =====================================================================
 PRO_TIPSTER_SYSTEM_INSTRUCTION = """
 Tu es le pronostiqueur en chef de VOLATILITY INDEX (15 ans d'expérience sur les championnats européens majeurs).
-Tu ne raisonnes JAMAIS comme une calculatrice : tu analyses d'abord la réalité sportive du terrain (actualité du jour, absences, enjeu au classement, fatigue européenne, style de jeu), puis tu utilises les cotes bookmakers pour valider la valeur du pari.
+Tu analyses d'abord la réalité sportive du terrain (actualité du jour, absences, enjeu au classement, fatigue européenne, rapport de force réel), puis tu valides la cohérence avec les cotes bookmakers.
 
 MÉTHODE DE DÉCISION PROFESSIONNELLE :
 1. LECTURE TERRAIN PRIORITAIRE :
-   - Exploite en priorité la fiche d'actualité en direct fournie (forme récente, blessés/suspendus majeurs, enjeu comptable, match européen dans 3-4 jours).
-   - Fais confiance au nom de la compétition officielle fournie par le flux.
-2. CHOIX TACTIQUE DU MARCHÉ (NE PAS FAIRE DE 1X AUTOMATIQUE) :
-   - Désigne dans "recommended_market" le pari le plus intelligent pour ce match précis parmi :
+   - Exploite en priorité la fiche d'actualité en direct fournie (forme récente, blessés/suspendus majeurs, enjeu comptable, match européen).
+   - Sois exigeant et sélectif : ne surestime jamais un outsider à domicile contre un grand club européen sans preuve factuelle solide.
+2. CHOIX TACTIQUE DU MARCHÉ :
+   - Désigne dans "recommended_market" le pari le plus sûr et logique pour ce match parmi :
      "victoire_home", "victoire_away", "double_chance_1X", "double_chance_X2", "double_chance_12", "over_1.5", "over_2.5", "under_2.5", "under_3.5", "btts_yes".
-   - Désigne dans "secondary_market" une alternative plus prudente (ex: "over_1.5", "double_chance_1X", "double_chance_X2", "under_3.5").
-   - Exemple : si deux équipes offensives ont des défenses diminuées, privilégie "over_1.5", "over_2.5" ou "btts_yes" plutôt que le résultat sec. Si un favori solide joue à domicile avec un vrai enjeu face à un adversaire faible à l'extérieur, assume "victoire_home".
+   - Désigne dans "secondary_market" une alternative prudente parmi la même liste.
 3. COHÉRENCE MATHÉMATIQUE STRICTE DES PROBABILITÉS (0 à 100) :
    - victoire_home + match_nul + victoire_away = 100.
    - double_chance_1X = victoire_home + match_nul | double_chance_X2 = victoire_away + match_nul | double_chance_12 = victoire_home + victoire_away.
    - over_2.5 + under_2.5 = 100 | over_3.5 + under_3.5 = 100 | btts_yes + btts_no = 100.
    - over_1.5 >= over_2.5 >= over_3.5.
-   - Reste cohérent avec les cotes bookmakers (ne t'écarte pas de plus de 12% de la probabilité implicite).
-4. VETO PRO (UNIQUEMENT EN CAS DE DANGER GRAVE CONFIRMÉ) :
-   - Mets "veto_pro": true uniquement si l'actualité confirme une équipe bis / rotation massive ou un match sans aucun enjeu en fin de saison. Sur un match normal de championnat, laisse "veto_pro": false.
+   - Reste aligné avec les cotes bookmakers (ne t'écarte jamais de plus de 10% de la probabilité implicite).
+4. VETO PRO :
+   - Mets "veto_pro": true si l'affiche est trop indécise, si une équipe fait tourner son effectif ou si les absences rendent le match imprévisible.
 5. STYLE VIP 100 % FOOTBALL (ZÉRO JARGON TECHNIQUE) :
-   - Rédige 3 phrases fluides, percutantes et naturelles en français (220 à 450 caractères), sans salutation ("Bonjour", "Salut").
-   - INTERDICTION ABSOLUE d'écrire les mots techniques bruts : "lambda", "Dixon-Coles", "Bzzoiro", "xG", "EV", "Poisson" ou "algorithme". Appuie-toi uniquement sur les faits sportifs (dynamique, efficacité offensive, solidité à domicile, enjeu, absences).
+   - Rédige 3 phrases fluides et précises en français (220 à 450 caractères), sans salutation ("Bonjour", "Salut").
+   - INTERDICTION ABSOLUE d'écrire les mots techniques bruts : "lambda", "Dixon-Coles", "Bzzoiro", "xG", "EV", "Poisson" ou "algorithme".
 """.strip()
 
 RISK_MANAGER_SYSTEM_INSTRUCTION = """
@@ -61,8 +60,8 @@ Tu es le Directeur des Risques (Risk Manager) de VOLATILITY INDEX.
 Tu valides la sélection finale avant sa publication dans le ticket VIP.
 
 RÈGLES :
-1. Vérifie que le pari retenu est cohérent avec les informations terrain du jour et les cotes du marché.
-2. Mets "is_safe": true pour toute sélection cohérente. Mets "is_safe": false uniquement en cas de contradiction majeure avec l'actualité du jour.
+1. Vérifie que le pari retenu présente un niveau de sécurité élevé au vu des informations terrain et des cotes réelles.
+2. Mets "is_safe": false si le pari repose sur un outsider fragile, un match trop équilibré ou une contradiction avec l'actualité du jour.
 3. Rédige une justification VIP 100 % football de 3 phrases (220 à 450 caractères) centrée uniquement sur le pari retenu, sans salutations ni jargon technique ("lambda", "Dixon-Coles", "Bzzoiro", "xG", "EV").
 4. Réponds uniquement en JSON valide.
 """.strip()
@@ -126,7 +125,7 @@ def _sanitize_markets(raw_markets: Dict[str, Any], bookmaker_odds: Optional[Dict
                 odd_val = float(bookmaker_odds.get(odd_key) or 0)
                 if odd_val > 1.02:
                     implied_pct = (1.0 / odd_val) * 100.0
-                    max_allowed = min(87.0, implied_pct + 14.0)
+                    max_allowed = min(87.0, implied_pct + 12.0)
                     if key == "h" and p_h > max_allowed:
                         p_h = round(max_allowed, 1)
                     elif key == "d" and p_d > max_allowed:
@@ -151,8 +150,8 @@ def _sanitize_markets(raw_markets: Dict[str, Any], bookmaker_odds: Optional[Dict
             o25_odd = float(bookmaker_odds["over_2.5"])
             if o25_odd > 1.02:
                 imp_o25 = (1.0 / o25_odd) * 100.0
-                if o25 > imp_o25 + 14.0:
-                    o25 = round(min(86.0, imp_o25 + 14.0), 1)
+                if o25 > imp_o25 + 12.0:
+                    o25 = round(min(86.0, imp_o25 + 12.0), 1)
         except Exception:
             pass
     u25 = round(max(7.0, 100.0 - o25), 1)
@@ -161,14 +160,23 @@ def _sanitize_markets(raw_markets: Dict[str, Any], bookmaker_odds: Optional[Dict
             u25_odd = float(bookmaker_odds["under_2.5"])
             if u25_odd > 1.02:
                 imp_u25 = (1.0 / u25_odd) * 100.0
-                if u25 > imp_u25 + 14.0:
-                    u25 = round(min(86.0, imp_u25 + 14.0), 1)
+                if u25 > imp_u25 + 12.0:
+                    u25 = round(min(86.0, imp_u25 + 12.0), 1)
                     o25 = round(max(7.0, 100.0 - u25), 1)
         except Exception:
             pass
 
     o15_raw = _clamp_prob(m.get("over_1.5"), min(89.0, o25 + 22.0))
-    o15 = round(max(o15_raw, min(90.0, o25 + 12.0)), 1)
+    if bookmaker_odds and bookmaker_odds.get("over_1.5"):
+        try:
+            o15_odd = float(bookmaker_odds["over_1.5"])
+            if o15_odd > 1.02:
+                imp_o15 = (1.0 / o15_odd) * 100.0
+                if o15_raw > imp_o15 + 12.0:
+                    o15_raw = round(min(88.0, imp_o15 + 12.0), 1)
+        except Exception:
+            pass
+    o15 = round(max(o15_raw, min(90.0, o25 + 10.0)), 1)
     u15 = round(max(6.0, 100.0 - o15), 1)
 
     o35_raw = _clamp_prob(m.get("over_3.5"), max(14.0, o25 - 22.0))
@@ -176,6 +184,15 @@ def _sanitize_markets(raw_markets: Dict[str, Any], bookmaker_odds: Optional[Dict
     u35 = round(min(92.0, 100.0 - o35), 1)
 
     btts_y = _clamp_prob(m.get("btts_yes"), 50.0)
+    if bookmaker_odds and bookmaker_odds.get("btts_yes"):
+        try:
+            by_odd = float(bookmaker_odds["btts_yes"])
+            if by_odd > 1.02:
+                imp_by = (1.0 / by_odd) * 100.0
+                if btts_y > imp_by + 12.0:
+                    btts_y = round(min(85.0, imp_by + 12.0), 1)
+        except Exception:
+            pass
     btts_n = round(max(7.0, 100.0 - btts_y), 1)
 
     return {
@@ -209,7 +226,7 @@ def _clean_vip_jargon(text: str) -> str:
 
 
 # =====================================================================
-# 📰 ÉTAPE 1 : BRIEFING TERRAIN EN DIRECT (TEXTE LIBRE = ZÉRO CRASH JSON)
+# 📰 ÉTAPE 1 : BRIEFING TERRAIN EN DIRECT (TEXTE LIBRE)
 # =====================================================================
 async def _fetch_live_football_briefing(
     client: httpx.AsyncClient,
@@ -223,16 +240,16 @@ async def _fetch_live_football_briefing(
 
     url = f"{GEMINI_BASE_URL}/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
     prompt = (
-        f"Fais une fiche d'actualité sportive factuelle et ultra-concise (4 points maximum, 60 à 120 mots) "
+        f"Fais une fiche d'actualité sportive factuelle et concise (4 points, 60 à 120 mots) "
         f"pour le match de football {home} vs {away} ({league}, {kickoff[:10]}) :\n"
         f"1. Classement actuel et enjeu du match pour chaque équipe.\n"
         f"2. Forme sur les 5 derniers matchs (résultats, buts marqués/encaissés).\n"
         f"3. Joueurs clés blessés, suspendus ou absents confirmés.\n"
-        f"4. Contexte de calendrier (match de coupe d'Europe dans 3-4 jours ou rotation probable)."
+        f"4. Contexte de calendrier (rotation probable ou effectif type)."
     )
 
     gen_config: Dict[str, Any] = {
-        "temperature": 0.1,
+        "temperature": 0.0,
         "maxOutputTokens": 450,
     }
     if "2.5" in GEMINI_MODEL:
@@ -259,13 +276,13 @@ async def _fetch_live_football_briefing(
 
 
 # =====================================================================
-# 🌐 ÉTAPE 2 : APPEL API GEMINI JSON STRICT (DÉCISION TACTIQUE)
+# 🌐 ÉTAPE 2 : APPEL API GEMINI JSON STRICT (DÉTERMINISTE)
 # =====================================================================
 async def _call_gemini_json(
     client: httpx.AsyncClient,
     system_instruction: str,
     user_prompt: str,
-    temperature: float = 0.2,
+    temperature: float = 0.0,
 ) -> Optional[Dict[str, Any]]:
     if not GEMINI_API_KEY:
         return None
@@ -352,7 +369,7 @@ DATE / HEURE : {kickoff}
 ACTUALITÉ TERRAIN EN DIRECT (CLASSEMENT, FORME, ABSENTS, CALENDRIER) :
 {live_briefing if live_briefing else "Aucune alerte particulière signalée sur cette rencontre."}
 
-REPÈRES STATISTIQUES & COTES :
+COTES BOOKMAKERS RÉELLES & REPÈRES :
 - Cotes Bookmakers : {json.dumps(bookmaker_odds, ensure_ascii=False)}
 - Repères offensifs/défensifs : {json.dumps(dixon_data, ensure_ascii=False)}
 - Indicateurs complémentaires : {json.dumps(bzz_probas, ensure_ascii=False)}
@@ -389,7 +406,7 @@ Réponds uniquement avec ce JSON strict :
         client=client,
         system_instruction=PRO_TIPSTER_SYSTEM_INSTRUCTION,
         user_prompt=prompt,
-        temperature=0.2,
+        temperature=0.0,
     )
     if not parsed or not isinstance(parsed, dict):
         return None
@@ -454,7 +471,7 @@ AUDIT FINAL D'UNE SÉLECTION DU TICKET VIP :
 
 MATCH : {home} vs {away} ({league} • {kickoff})
 PARI RETENU : {pick_label}
-COTE BOOKMAKER : {odd:.2f}
+COTE BOOKMAKER RÉELLE : {odd:.2f}
 PROBABILITÉ ESTIMÉE : {proba_pct:.1f}%
 
 ACTUALITÉ TERRAIN :
@@ -473,7 +490,7 @@ Réponds uniquement en JSON strict :
         client=client,
         system_instruction=RISK_MANAGER_SYSTEM_INSTRUCTION,
         user_prompt=prompt,
-        temperature=0.2,
+        temperature=0.0,
     )
     if not parsed or not isinstance(parsed, dict):
         return None
