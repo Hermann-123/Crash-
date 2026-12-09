@@ -98,6 +98,7 @@ LOCAL_DB = os.getenv("LOCAL_DB", "/tmp/tracker.json")
 KEYS_DB = os.getenv("KEYS_DB", "/tmp/keys.json")
 USERS_DB = os.getenv("USERS_DB", "/tmp/users.json")
 COUPONS_CACHE_DB = os.getenv("COUPONS_CACHE_DB", "/tmp/coupons_today.json")
+ANALYSIS_CACHE_DB = os.getenv("ANALYSIS_CACHE_DB", "/tmp/match_analysis_cache.json")
 
 BRAND_NAME = os.getenv("BRAND_NAME", "Volatility Index")
 BRAND_TAGLINE = os.getenv("BRAND_TAGLINE", "Analyse IA • VIP")
@@ -115,20 +116,20 @@ WEIGHT_BZZOIRO = float(os.getenv("WEIGHT_BZZOIRO", "0.25"))
 
 # ✅ CALIBRAGE PRO GLOBAL — PLAGE OFFICIELLE 2.00 À 3.50
 MIN_EDGE = float(os.getenv("MIN_EDGE", "-0.04"))
-MAX_REALISTIC_EDGE = float(os.getenv("MAX_REALISTIC_EDGE", "0.18"))
-MIN_COUPON_EV = float(os.getenv("MIN_COUPON_EV", "0.94"))
-MIN_REAL_COUPON_EV = float(os.getenv("MIN_REAL_COUPON_EV", "0.95"))
+MAX_REALISTIC_EDGE = float(os.getenv("MAX_REALISTIC_EDGE", "0.16"))
+MIN_COUPON_EV = float(os.getenv("MIN_COUPON_EV", "0.95"))
+MIN_REAL_COUPON_EV = float(os.getenv("MIN_REAL_COUPON_EV", "0.96"))
 
-# ✅ CALIBRAGE MOTEUR VIP UNIQUE
-AUTH_PROBA_MIN = float(os.getenv("AUTH_PROBA_MIN", "66.0"))
-AUTH_STRAIGHT_WIN_MIN = float(os.getenv("AUTH_STRAIGHT_WIN_MIN", "70.0"))
+# ✅ HAUTE CONFIANCE STRICTE (FINI LES PARIS FRAGILES À 66%)
+AUTH_PROBA_MIN = float(os.getenv("AUTH_PROBA_MIN", "72.0"))
+AUTH_STRAIGHT_WIN_MIN = float(os.getenv("AUTH_STRAIGHT_WIN_MIN", "74.0"))
 AUTH_PROBA_MAX = float(os.getenv("AUTH_PROBA_MAX", "89.0"))
-AUTH_MIN_COMBINED_PROB = float(os.getenv("AUTH_MIN_COMBINED_PROB", "0.29"))
+AUTH_MIN_COMBINED_PROB = float(os.getenv("AUTH_MIN_COMBINED_PROB", "0.42"))
 
 # ✅ SÉCURITÉ STRICTE MOINS DE 2.5 BUTS (ZONE ~1.50 UNIQUEMENT, REJET AUTOMATIQUE >= 2.00)
 UNDER25_MIN_ODD = float(os.getenv("UNDER25_MIN_ODD", "1.30"))
 UNDER25_MAX_ODD = float(os.getenv("UNDER25_MAX_ODD", "1.65"))
-UNDER25_MIN_PROBA = float(os.getenv("UNDER25_MIN_PROBA", "70.0"))
+UNDER25_MIN_PROBA = float(os.getenv("UNDER25_MIN_PROBA", "73.0"))
 
 MTFIN_MIN_SCORE = 68
 MTFIN_MIN_PROB = 0.40
@@ -219,10 +220,71 @@ HIGH_STAKES_ANALYSIS_PHRASES = [
 ]
 
 ESPN_LEAGUE_SLUGS = [
+    "all",
     "eng.1", "esp.1", "ita.1", "ger.1", "fra.1",
     "ned.1", "por.1", "bel.1", "tur.1", "sco.1",
     "uefa.champions", "uefa.europa", "uefa.europa.conf",
+    "usa.1", "bra.1", "arg.1", "conmebol.libertadores",
 ]
+
+TEAM_ALIASES = {
+    "internazionale": "inter",
+    "inter milan": "inter",
+    "fc internazionale milano": "inter",
+    "paris saint germain": "psg",
+    "paris sg": "psg",
+    "atletico madrid": "atletico",
+    "atletico de madrid": "atletico",
+    "athletic bilbao": "athletic",
+    "athletic club": "athletic",
+    "bodo glimt": "bodoglimt",
+    "bodoglimt": "bodoglimt",
+    "sporting cp": "sporting",
+    "sporting lisbon": "sporting",
+    "sporting lisbonne": "sporting",
+    "lask linz": "lask",
+    "red bull salzburg": "salzburg",
+    "rb salzburg": "salzburg",
+    "rb leipzig": "leipzig",
+    "borussia dortmund": "dortmund",
+    "borussia monchengladbach": "monchengladbach",
+    "bayer leverkusen": "leverkusen",
+    "bayern munich": "bayern",
+    "bayern munchen": "bayern",
+    "olympique marseille": "marseille",
+    "olympique de marseille": "marseille",
+    "olympique lyonnais": "lyon",
+    "olympique lyon": "lyon",
+    "stade rennais": "rennes",
+    "stade brestois": "brest",
+    "as monaco": "monaco",
+    "rc lens": "lens",
+    "ogc nice": "nice",
+    "losc lille": "lille",
+    "tottenham hotspur": "tottenham",
+    "wolverhampton wanderers": "wolves",
+    "wolverhampton": "wolves",
+    "newcastle": "newcastle",
+    "brighton and hove albion": "brighton",
+    "brighton hove albion": "brighton",
+    "nottingham forest": "nottingham",
+    "west ham": "westham",
+    "real betis": "betis",
+    "real sociedad": "sociedad",
+    "celta vigo": "celta",
+    "deportivo alaves": "alaves",
+    "hellas verona": "verona",
+    "parma calcio": "parma",
+    "az alkmaar": "az",
+    "psv eindhoven": "psv",
+    "feyenoord rotterdam": "feyenoord",
+    "ajax amsterdam": "ajax",
+    "club brugge": "brugge",
+    "union saint gilloise": "union sg",
+    "union st gilloise": "union sg",
+    "corum": "corum",
+    "corum belediyespor": "corum",
+}
 
 TELEGRAM_MAX_LEN = 3800
 TZ = ZoneInfo(NOTIFY_TZ)
@@ -238,7 +300,10 @@ class WS_MatchData:
     match_id: str; league: str; home_team: str; away_team: str
     home_odds: Optional[float]; draw_odds: Optional[float]; away_odds: Optional[float]
     over_2_5: Optional[float] = None; under_2_5: Optional[float] = None
+    over_1_5: Optional[float] = None; under_1_5: Optional[float] = None
+    over_3_5: Optional[float] = None; under_3_5: Optional[float] = None
     btts_yes: Optional[float] = None; btts_no: Optional[float] = None
+    dc_1x: Optional[float] = None; dc_x2: Optional[float] = None; dc_12: Optional[float] = None
     commence_time: str = ""
 
 @dataclass
@@ -299,7 +364,7 @@ ADMIN_KEYBOARD = ReplyKeyboardMarkup(
 
 STATE = {
     "ready": False, "coupons": [], "last_scan": None, "debug": {},
-    "tracker": {"coupons": []}, "keys": {}, "users": {},
+    "tracker": {"coupons": []}, "keys": {}, "users": {}, "analysis_cache": {},
     "scan_lock": asyncio.Lock(), "verify_lock": asyncio.Lock(),
     "dixon_model": None, "last_scan_date": "", "last_score_check": None,
     "double_scan_status": "", "double_scan_stats": {},
@@ -469,11 +534,40 @@ def today_pretty():
     return f"{d.day} {months[d.month]} {d.year}"
 
 def normalize_name(s: str) -> str:
-    if not s: return ""
+    if not s:
+        return ""
     s = str(s).lower().strip()
+    # Translittération des lettres spéciales (ex: Bodø -> Bodo)
+    char_map = {
+        "ø": "o", "æ": "ae", "œ": "oe", "ß": "ss",
+        "đ": "d", "ð": "d", "þ": "th", "ł": "l", "ı": "i",
+    }
+    for k, v in char_map.items():
+        s = s.replace(k, v)
     s = "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
-    for sfx in [" fc", " cf", " sc", " ac", " afc", " united", " utd", " city"]: s = s.replace(sfx, "")
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", "", s)).strip()
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+
+    # Suppression des préfixes et suffixes de clubs
+    prefixes = (
+        "rc ", "fc ", "ac ", "sc ", "as ", "fk ", "sk ", "ogc ", "osc ", "aj ",
+        "vfb ", "vfl ", "tsg ", "bsc ", "rb ", "cd ", "ud ", "ca ", "cf ",
+        "rcd ", "ssc ", "us ", "ss ", "kv ", "krc ", "kaa ", "if ", "bk ", "ik ",
+    )
+    for pfx in prefixes:
+        if s.startswith(pfx) and len(s) > len(pfx) + 2:
+            s = s[len(pfx):].strip()
+
+    suffixes = (
+        " fc", " cf", " sc", " ac", " afc", " united", " utd", " city",
+        " fk", " sk", " calcio", " 1913", " 1909", " 1899", " 04", " 05",
+    )
+    for sfx in suffixes:
+        if s.endswith(sfx) and len(s) > len(sfx) + 2:
+            s = s[:-len(sfx)].strip()
+
+    s = re.sub(r"\s+", " ", s).strip()
+    return TEAM_ALIASES.get(s, s)
 
 def teams_match(name1: str, name2: str) -> bool:
     n1, n2 = normalize_name(name1), normalize_name(name2)
@@ -481,9 +575,15 @@ def teams_match(name1: str, name2: str) -> bool:
         return False
     if n1 == n2:
         return True
+    c1, c2 = n1.replace(" ", ""), n2.replace(" ", "")
+    if c1 == c2:
+        return True
     if len(n1) >= 4 and len(n2) >= 4 and (n1 in n2 or n2 in n1):
         return True
     return False
+
+def is_same_fixture(h1: str, a1: str, h2: str, a2: str) -> bool:
+    return (teams_match(h1, h2) and teams_match(a1, a2)) or (teams_match(h1, a2) and teams_match(a1, h2))
 
 def is_reserve_team(name: str) -> bool:
     if not name:
@@ -535,7 +635,7 @@ def has_pro_red_flags(
             return True, phrase
     for phrase in SOFT_TRAP_PHRASES:
         if phrase in low:
-            if market_key in PROTECTIVE_VIP_MARKETS and proba_pct >= 66.0:
+            if market_key in PROTECTIVE_VIP_MARKETS and proba_pct >= 72.0:
                 return False, ""
             return True, phrase
     return False, ""
@@ -595,9 +695,9 @@ def is_match_today(kickoff_str) -> bool:
     return dt > (now + timedelta(minutes=MATCH_START_BUFFER_MINUTES))
 
 def prob_bar(p: float) -> str:
-    if p >= 0.74: return "🟢🟢🟢"
-    if p >= 0.67: return "🟢🟢⚪"
-    if p >= 0.62: return "🟢⚪⚪"
+    if p >= 0.76: return "🟢🟢🟢"
+    if p >= 0.72: return "🟢🟢⚪"
+    if p >= 0.67: return "🟢⚪⚪"
     return "⚪⚪⚪"
 
 def split_message(text: str, max_len: int = TELEGRAM_MAX_LEN) -> list[str]:
@@ -614,12 +714,12 @@ def record_coupons(coupons, date_str):
     for c in coupons:
         cid = f"{date_str}-{c.name}"
         if cid in existing: continue
-        legs = [{"event_id": s.event_id, "home": s.home, "away": s.away, "market": s.market, "pick_label": s.pick_label, "odds": s.odds, "kickoff": s.kickoff, "result": "pending", "score": ""} for s in c.legs]
+        legs = [{"event_id": s.event_id, "home": s.home, "away": s.away, "market": s.market, "pick_label": s.pick_label, "odds": s.odds, "kickoff": s.kickoff, "result": "pending", "score": "", "notified": False} for s in c.legs]
         tracker["coupons"].append({"id": cid, "date": date_str, "name": c.name, "combined_odds": c.combined_odds, "legs": legs, "status": "pending"})
     tracker["coupons"] = tracker["coupons"][-500:]; save_json(LOCAL_DB, tracker)
 
 # =====================================================================
-# ✅ VÉRIFICATION AUTOMATIQUE DES SCORES (BZZOIRO + SECOURS ESPN GRATUIT)
+# ✅ VÉRIFICATION AUTOMATIQUE DES SCORES & BILAN PAR MATCH
 # =====================================================================
 def evaluate_pick_outcome(pick_label: str, ft_h: int, ft_a: int, ht_h: Optional[int] = None, ht_a: Optional[int] = None) -> Optional[str]:
     lbl = (pick_label or "").lower().strip()
@@ -704,8 +804,8 @@ async def fetch_bzzoiro_finished_scores(date_iso: str) -> list[dict]:
     results = []
     headers = {"Authorization": f"Token {BZZOIRO_API_KEY}"}
     urls = [
-        ("https://sports.bzzoiro.com/api/events/", {"date": date_iso}),
-        ("https://sports.bzzoiro.com/api/events/", {"date_from": date_iso, "date_to": date_iso}),
+        ("https://sports.bzzoiro.com/api/events/", {"date_from": date_iso, "date_to": date_iso, "limit": 300}),
+        ("https://sports.bzzoiro.com/api/events/", {"date": date_iso, "limit": 300}),
     ]
     async with httpx.AsyncClient() as client:
         for url, params in urls:
@@ -730,11 +830,15 @@ async def fetch_bzzoiro_finished_scores(date_iso: str) -> list[dict]:
 async def fetch_espn_finished_scores(date_iso: str) -> list[dict]:
     date_compact = date_iso.replace("-", "")
     results = []
-    async with httpx.AsyncClient() as client:
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=12.0, headers=headers) as client:
         for slug in ESPN_LEAGUE_SLUGS:
             try:
                 url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard"
-                r = await client.get(url, params={"dates": date_compact}, timeout=10.0)
+                r = await client.get(url, params={"dates": date_compact, "limit": 200})
                 if r.status_code != 200:
                     continue
                 for ev in r.json().get("events", []):
@@ -744,7 +848,7 @@ async def fetch_espn_finished_scores(date_iso: str) -> list[dict]:
                     comp = comps[0]
                     st_obj = comp.get("status", {}).get("type", {})
                     st_name = (st_obj.get("name") or "").upper()
-                    completed = bool(st_obj.get("completed"))
+                    completed = bool(st_obj.get("completed")) or st_obj.get("state") == "post"
 
                     competitors = comp.get("competitors", [])
                     home_c = next((c for c in competitors if c.get("homeAway") == "home"), None)
@@ -773,7 +877,7 @@ async def fetch_espn_finished_scores(date_iso: str) -> list[dict]:
 async def verify_pending_scores(notify: bool = True) -> dict:
     async with STATE["verify_lock"]:
         coupons = STATE["tracker"].get("coupons", [])
-        pending_coupons = [c for c in coupons if c.get("status") == "pending"]
+        pending_coupons = [c for c in coupons if c.get("status") == "pending" or any(l.get("result") == "pending" for l in c.get("legs", []))]
         if not pending_coupons:
             STATE["last_score_check"] = datetime.now(TZ).isoformat()
             return {"checked": 0, "updated_legs": 0, "settled_coupons": 0}
@@ -795,7 +899,7 @@ async def verify_pending_scores(notify: bool = True) -> dict:
             espn_res = await fetch_espn_finished_scores(d)
             all_results.extend(bzz_res)
             all_results.extend(espn_res)
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(0.2)
 
         if not all_results:
             STATE["last_score_check"] = datetime.now(TZ).isoformat()
@@ -803,6 +907,7 @@ async def verify_pending_scores(notify: bool = True) -> dict:
 
         updated_legs = 0
         newly_settled = []
+        newly_finished_legs = []
 
         for c in pending_coupons:
             legs = c.get("legs", [])
@@ -834,6 +939,9 @@ async def verify_pending_scores(notify: bool = True) -> dict:
                         leg["score"] = score_txt
                         updated_legs += 1
                         changed = True
+                        if not leg.get("notified"):
+                            leg["notified"] = True
+                            newly_finished_legs.append((c, leg))
 
                 elif matched_res["status"] == "VOID":
                     leg["result"] = "void"
@@ -841,14 +949,17 @@ async def verify_pending_scores(notify: bool = True) -> dict:
                     leg["score"] = "Reporté/Annulé"
                     updated_legs += 1
                     changed = True
+                    if not leg.get("notified"):
+                        leg["notified"] = True
+                        newly_finished_legs.append((c, leg))
 
             if changed:
                 results = [l.get("result") for l in legs]
-                if "lost" in results:
+                if "lost" in results and c.get("status") == "pending":
                     c["status"] = "lost"
                     c["settled_at"] = datetime.now(TZ).isoformat()
                     newly_settled.append(c)
-                elif all(r in ("won", "void") for r in results):
+                elif all(r in ("won", "void") for r in results) and c.get("status") == "pending":
                     eff_odds = round(math.prod(float(l.get("odds", 1.0)) for l in legs), 2)
                     c["combined_odds"] = eff_odds
                     c["status"] = "void" if all(r == "void" for r in results) else "won"
@@ -860,18 +971,34 @@ async def verify_pending_scores(notify: bool = True) -> dict:
 
         STATE["last_score_check"] = datetime.now(TZ).isoformat()
 
-        if notify and newly_settled:
+        if notify:
+            for c, leg in newly_finished_legs:
+                await notify_single_match_result(c, leg)
             for c in newly_settled:
                 await notify_settled_coupon(c)
 
         return {"checked": len(pending_coupons), "updated_legs": updated_legs, "settled_coupons": len(newly_settled)}
+
+async def notify_single_match_result(c: dict, leg: dict):
+    if not ADMIN_ID:
+        return
+    r = leg.get("result")
+    ico = "✅ GAGNÉ" if r == "won" else ("❌ PERDU" if r == "lost" else "⚪ ANNULÉ")
+    msg = (
+        f"<b>⚽ RÉSULTAT MATCH • {c.get('name')}</b>\n"
+        f"🏟️ <b>{leg.get('home')} vs {leg.get('away')}</b>\n"
+        f"🔢 Score final : <b>{leg.get('score')}</b>\n"
+        f"🎯 Pari : <i>{leg.get('pick_label')}</i> (Cote <b>{leg.get('odds')}</b>)\n"
+        f"📊 Verdict : <b>{ico}</b>"
+    )
+    await safe_send(ADMIN_ID, msg)
 
 async def notify_settled_coupon(c: dict):
     status = c.get("status")
     if status not in ("won", "lost"):
         return
     is_win = status == "won"
-    header = "✅ <b>TICKET VIP VALIDÉ !</b>" if is_win else "❌ <b>BILAN TICKET</b>"
+    header = "✅ <b>TICKET VIP VALIDÉ !</b>" if is_win else "❌ <b>BILAN COMPLET DU TICKET</b>"
     lines = [
         header,
         f"🎫 <b>{c.get('name')}</b> ({c.get('date')}) • Cote <b>{c.get('combined_odds')}</b>",
@@ -879,8 +1006,8 @@ async def notify_settled_coupon(c: dict):
     ]
     for l in c.get("legs", []):
         r = l.get("result")
-        ico = "✅" if r == "won" else ("❌" if r == "lost" else "⚪")
-        sc = f" <b>[{l.get('score')}]</b>" if l.get("score") else ""
+        ico = "✅" if r == "won" else ("❌" if r == "lost" else ("⚪" if r == "void" else "⏳"))
+        sc = f" <b>[{l.get('score')}]</b>" if l.get("score") else " <i>[En attente]</i>"
         lines.append(f"{ico} {l.get('home')} vs {l.get('away')} — <i>{l.get('pick_label')}</i>{sc}")
 
     msg = "\n".join(lines)
@@ -899,6 +1026,13 @@ def compute_roi_stats(coupons: list) -> dict:
     profit = sum(float(c.get("combined_odds", 0)) - 1.0 for c in won) - float(len(lost))
     roi = (profit / settled * 100.0) if settled > 0 else 0.0
     avg_win_odd = (sum(float(c.get("combined_odds", 0)) for c in won) / len(won)) if won else 0.0
+
+    all_legs = [l for c in coupons for l in c.get("legs", [])]
+    legs_won = sum(1 for l in all_legs if l.get("result") == "won")
+    legs_lost = sum(1 for l in all_legs if l.get("result") == "lost")
+    legs_settled = legs_won + legs_lost
+    legs_rate = (legs_won / legs_settled * 100.0) if legs_settled > 0 else 0.0
+
     return {
         "won": len(won),
         "lost": len(lost),
@@ -908,6 +1042,10 @@ def compute_roi_stats(coupons: list) -> dict:
         "profit": profit,
         "roi": roi,
         "avg_win_odd": avg_win_odd,
+        "legs_won": legs_won,
+        "legs_lost": legs_lost,
+        "legs_settled": legs_settled,
+        "legs_rate": legs_rate,
     }
 
 def format_bilan_report() -> str:
@@ -918,24 +1056,23 @@ def format_bilan_report() -> str:
     s_all = compute_roi_stats(all_c)
 
     lines = [
-        f"<b>📊 BILAN PERFORMANCE & ROI</b>",
+        f"<b>📊 BILAN PERFORMANCE & RÉSULTATS PAR MATCH</b>",
         f"<i>Mise fixe : 1.00 unité / ticket</i>",
         "",
         f"<b>🛡️ VIP — ODDS +3 AUTH</b>",
-        f"• Terminés : <b>{s_vip['settled']}</b> (✅ {s_vip['won']} / ❌ {s_vip['lost']} / ⏳ {s_vip['pending']})",
-        f"• Taux de réussite : <b>{s_vip['win_rate']:.1f}%</b>",
-        f"• Cote moyenne gagnante : <b>{s_vip['avg_win_odd']:.2f}</b>",
-        f"• Profit Net : <b>{s_vip['profit']:+.2f} u</b>",
-        f"• ROI Réel : <b>{s_vip['roi']:+.1f}%</b>",
+        f"• Tickets terminés : <b>{s_vip['settled']}</b> (✅ {s_vip['won']} / ❌ {s_vip['lost']} / ⏳ {s_vip['pending']})",
+        f"• Matchs VIP validés : <b>{s_vip['legs_won']}/{s_vip['legs_settled']}</b> (<b>{s_vip['legs_rate']:.1f}%</b>)",
+        f"• Réussite tickets : <b>{s_vip['win_rate']:.1f}%</b> • Cote moy. gagnante : <b>{s_vip['avg_win_odd']:.2f}</b>",
+        f"• Profit Net : <b>{s_vip['profit']:+.2f} u</b> • ROI : <b>{s_vip['roi']:+.1f}%</b>",
         "",
         f"<b>📈 GLOBAL (TOUS COUPONS)</b>",
-        f"• Terminés : <b>{s_all['settled']}</b> (✅ {s_all['won']} / ❌ {s_all['lost']} / ⏳ {s_all['pending']})",
-        f"• Réussite : <b>{s_all['win_rate']:.1f}%</b> • Profit : <b>{s_all['profit']:+.2f} u</b> (ROI <b>{s_all['roi']:+.1f}%</b>)",
+        f"• Tickets : <b>{s_all['settled']}</b> (✅ {s_all['won']} / ❌ {s_all['lost']}) • Matchs : <b>{s_all['legs_won']}/{s_all['legs_settled']}</b> (<b>{s_all['legs_rate']:.1f}%</b>)",
+        f"• Profit : <b>{s_all['profit']:+.2f} u</b> (ROI <b>{s_all['roi']:+.1f}%</b>)",
     ]
 
-    recent = list(reversed(all_c[-5:]))
+    recent = list(reversed(all_c[-6:]))
     if recent:
-        lines.append("\n<b>🕒 5 DERNIERS TICKETS :</b>")
+        lines.append("\n<b>⚽ DÉTAIL DES MATCHS (DERNIERS TICKETS) :</b>")
         for c in recent:
             st = c.get("status")
             badge = "✅" if st == "won" else ("❌" if st == "lost" else ("⚪" if st == "void" else "⏳"))
@@ -943,8 +1080,8 @@ def format_bilan_report() -> str:
             for l in c.get("legs", []):
                 lr = l.get("result")
                 lico = "✅" if lr == "won" else ("❌" if lr == "lost" else ("⚪" if lr == "void" else "⏳"))
-                sc = f" [{l.get('score')}]" if l.get("score") else ""
-                lines.append(f"   {lico} {l.get('home')} - {l.get('away')} ({l.get('pick_label')}){sc}")
+                sc = f"<b>[{l.get('score')}]</b>" if l.get("score") else "<i>[En cours / À venir]</i>"
+                lines.append(f"   {lico} {l.get('home')} vs {l.get('away')} • {l.get('pick_label')} (@{l.get('odds')}) → {sc}")
 
     return "\n".join(lines)
 
@@ -954,30 +1091,31 @@ def prescore_match(md: MatchData) -> int:
     if is_reserve_team(md.home) or is_reserve_team(md.away):
         return -999
     stakes_bonus = compute_stakes_score(md.league, md.analysis)
-    conf_score = int(min(82.0, md.bzz_confidence or 68.0))
+    conf_score = int(min(84.0, md.bzz_confidence or 70.0))
     real_bonus = 35 if (md.real_odds.get("home") and md.real_odds.get("away")) else (15 if md.real_odds else 0)
     bzz_bonus = 12 if md.bzz_markets else 0
-    dixon_bonus = 20 if md.dixon_pred else 0
+    dixon_bonus = 18 if md.dixon_pred else 0
     h2h_bonus = 8 if md.has_h2h else 0
 
+    # Priorité aux favoris solides et nets (évite de mettre les matchs pièges équilibrés en tête)
     odds_sweetspot = 0
     h_o = float(md.real_odds.get("home") or 0)
     a_o = float(md.real_odds.get("away") or 0)
-    if (1.30 <= h_o <= 2.15) or (1.30 <= a_o <= 2.15):
-        odds_sweetspot = 22
-    elif (1.18 <= h_o < 1.30) or (1.18 <= a_o < 1.30):
+    fav_odd = min([x for x in (h_o, a_o) if x > 1.01] or [99.0])
+    if 1.18 <= fav_odd <= 1.65:
+        odds_sweetspot = 28
+    elif 1.65 < fav_odd <= 1.95:
+        odds_sweetspot = 18
+    elif 1.08 <= fav_odd < 1.18:
         odds_sweetspot = 14
 
-    clarity_bonus = 0
-    if md.dixon_pred:
-        lh = float(md.dixon_pred.get("lambda_home", 1.3))
-        la = float(md.dixon_pred.get("lambda_away", 1.1))
-        if abs(lh - la) >= 0.35 or (lh + la) <= 1.95 or (lh + la) >= 2.85:
-            clarity_bonus = 12
-
-    return stakes_bonus + odds_sweetspot + conf_score + real_bonus + bzz_bonus + dixon_bonus + h2h_bonus + clarity_bonus
+    return stakes_bonus + odds_sweetspot + conf_score + real_bonus + bzz_bonus + dixon_bonus + h2h_bonus
 
 def _ensure_dixon_pred(md: MatchData):
+    """
+    Calcule uniquement les indicateurs statistiques internes.
+    N'INVENTE JAMAIS de fausses cotes bookmakers (over 1.5, under 3.5, BTTS).
+    """
     if not md.dixon_pred:
         if STATE.get("dixon_model"):
             try:
@@ -1010,29 +1148,19 @@ def _ensure_dixon_pred(md: MatchData):
             except Exception:
                 pass
 
+    # Double Chance dérivée uniquement si les DEUX cotes réelles 1X2 correspondantes sont présentes
     if md.real_odds.get("home") and md.real_odds.get("draw") and not md.real_odds.get("dc_1x"):
         inv_1x = (1.0 / float(md.real_odds["home"])) + (1.0 / float(md.real_odds["draw"]))
         if inv_1x > 0:
-            md.real_odds["dc_1x"] = round(max(1.04, (1.0 / inv_1x) * 0.97), 2)
+            md.real_odds["dc_1x"] = round(max(1.04, (1.0 / inv_1x) * 0.96), 2)
     if md.real_odds.get("away") and md.real_odds.get("draw") and not md.real_odds.get("dc_x2"):
         inv_x2 = (1.0 / float(md.real_odds["away"])) + (1.0 / float(md.real_odds["draw"]))
         if inv_x2 > 0:
-            md.real_odds["dc_x2"] = round(max(1.04, (1.0 / inv_x2) * 0.97), 2)
+            md.real_odds["dc_x2"] = round(max(1.04, (1.0 / inv_x2) * 0.96), 2)
     if md.real_odds.get("home") and md.real_odds.get("away") and not md.real_odds.get("dc_12"):
         inv_12 = (1.0 / float(md.real_odds["home"])) + (1.0 / float(md.real_odds["away"]))
         if inv_12 > 0:
-            md.real_odds["dc_12"] = round(max(1.04, (1.0 / inv_12) * 0.97), 2)
-
-    if md.dixon_pred and (md.real_odds.get("over_2.5") or md.real_odds.get("home")):
-        p_o15 = float(md.dixon_pred.get("over_1.5") or 0)
-        p_u35 = float(md.dixon_pred.get("under_3.5") or (1.0 - float(md.dixon_pred.get("over_3.5") or 0.25)))
-        p_btts = float(md.dixon_pred.get("btts_yes") or 0)
-        if p_o15 > 0.55 and not md.real_odds.get("over_1.5"):
-            md.real_odds["over_1.5"] = round(max(1.12, (1.0 / p_o15) * 0.95), 2)
-        if p_u35 > 0.55 and not md.real_odds.get("under_3.5"):
-            md.real_odds["under_3.5"] = round(max(1.12, (1.0 / p_u35) * 0.95), 2)
-        if p_btts > 0.45 and not md.real_odds.get("btts_yes"):
-            md.real_odds["btts_yes"] = round(max(1.40, (1.0 / p_btts) * 0.95), 2)
+            md.real_odds["dc_12"] = round(max(1.04, (1.0 / inv_12) * 0.96), 2)
 
 # =====================================================================
 # CALCUL PROBABILITÉ (Dixon + ML + Gemini + Bzzoiro + Double Chance)
@@ -1109,16 +1237,16 @@ def passes_value_filter(proba, odd, is_real, consensus_emoji="", relaxed: bool =
         return False
     if is_real:
         implied_prob = 1.0 / odd
-        max_edge = MAX_REALISTIC_EDGE + (0.04 if relaxed else 0.0)
+        max_edge = MAX_REALISTIC_EDGE + (0.03 if relaxed else 0.0)
         if (proba - implied_prob) > max_edge:
             STATE["rejections"]["outlier_edge"] += 1
             return False
-        min_e = MIN_EDGE - (0.04 if relaxed else 0.0)
+        min_e = MIN_EDGE - (0.03 if relaxed else 0.0)
         ok = (proba * odd) >= (1.0 + min_e)
         if not ok:
             STATE["rejections"]["value"] += 1
         return ok
-    ok = (proba * odd) >= 0.94
+    ok = (proba * odd) >= 0.95
     if not ok:
         STATE["rejections"]["value"] += 1
     return ok
@@ -1126,7 +1254,7 @@ def passes_value_filter(proba, odd, is_real, consensus_emoji="", relaxed: bool =
 def coupon_passes_ev(odds, prob, has_real_odds: bool = False, relaxed: bool = False):
     if odds <= 0 or prob <= 0:
         return False
-    min_ev = (0.90 if relaxed else MIN_REAL_COUPON_EV) if has_real_odds else MIN_COUPON_EV
+    min_ev = (0.92 if relaxed else MIN_REAL_COUPON_EV) if has_real_odds else MIN_COUPON_EV
     ok = (odds * prob) >= min_ev
     if not ok:
         STATE["rejections"]["ev_coupon"] += 1
@@ -1149,7 +1277,7 @@ def passes_auth_proba_filter(proba, market_key: str = "", min_override: Optional
     return ok
 
 # =====================================================================
-# APIS COTES (ESPN + Bzzoiro + The Odds API + RapidOddsAPI)
+# APIS COTES RÉELLES (ESPN + Bzzoiro + The Odds API + RapidOddsAPI)
 # =====================================================================
 def _american_to_decimal(ml) -> Optional[float]:
     if ml is None:
@@ -1169,33 +1297,42 @@ def _american_to_decimal(ml) -> Optional[float]:
     except Exception:
         return None
 
-def _parse_espn_odds_list(odds_list: list) -> tuple[Optional[float], Optional[float], Optional[float], Optional[float], Optional[float]]:
-    h_odd = d_odd = a_odd = o25 = u25 = None
+def _parse_espn_odds_list(odds_list: list) -> dict:
+    parsed = {}
     for od in (odds_list or []):
         if not isinstance(od, dict):
             continue
         h_ml = (od.get("homeTeamOdds") or {}).get("moneyLine")
         a_ml = (od.get("awayTeamOdds") or {}).get("moneyLine")
         d_ml = (od.get("drawOdds") or {}).get("moneyLine")
-        if h_ml is not None and not h_odd:
-            h_odd = _american_to_decimal(h_ml)
-        if a_ml is not None and not a_odd:
-            a_odd = _american_to_decimal(a_ml)
-        if d_ml is not None and not d_odd:
-            d_odd = _american_to_decimal(d_ml)
+        if h_ml is not None and "home" not in parsed:
+            v = _american_to_decimal(h_ml)
+            if v: parsed["home"] = v
+        if a_ml is not None and "away" not in parsed:
+            v = _american_to_decimal(a_ml)
+            if v: parsed["away"] = v
+        if d_ml is not None and "draw" not in parsed:
+            v = _american_to_decimal(d_ml)
+            if v: parsed["draw"] = v
 
         ou_line = od.get("overUnder")
-        if ou_line is not None and abs(float(ou_line) - 2.5) < 0.01:
-            ov_dec = _american_to_decimal(od.get("overOdds"))
-            un_dec = _american_to_decimal(od.get("underOdds"))
-            if ov_dec and not o25:
-                o25 = ov_dec
-            if un_dec and not u25:
-                u25 = un_dec
-
-        if h_odd and a_odd and d_odd:
-            break
-    return h_odd, d_odd, a_odd, o25, u25
+        if ou_line is not None:
+            try:
+                pt = float(ou_line)
+                ov_dec = _american_to_decimal(od.get("overOdds"))
+                un_dec = _american_to_decimal(od.get("underOdds"))
+                if abs(pt - 1.5) < 0.01:
+                    if ov_dec and "over_1.5" not in parsed: parsed["over_1.5"] = ov_dec
+                    if un_dec and "under_1.5" not in parsed: parsed["under_1.5"] = un_dec
+                elif abs(pt - 2.5) < 0.01:
+                    if ov_dec and "over_2.5" not in parsed: parsed["over_2.5"] = ov_dec
+                    if un_dec and "under_2.5" not in parsed: parsed["under_2.5"] = un_dec
+                elif abs(pt - 3.5) < 0.01:
+                    if ov_dec and "over_3.5" not in parsed: parsed["over_3.5"] = ov_dec
+                    if un_dec and "under_3.5" not in parsed: parsed["under_3.5"] = un_dec
+            except Exception:
+                pass
+    return parsed
 
 ESPN_ODDS_SLUGS = [
     "all",
@@ -1274,51 +1411,60 @@ async def fetch_espn_prematch_odds(days_ahead: int = 3) -> list[WS_MatchData]:
             if not isinstance(batch, list):
                 continue
             for item in batch:
-                ev_id = f"espn_{item['raw_id']}"
-                if ev_id in ws_map:
+                nk = f"{normalize_name(item['home'])}__{normalize_name(item['away'])}"
+                if nk in ws_map:
                     continue
-                h_odd, d_odd, a_odd, o25, u25 = _parse_espn_odds_list(item["odds"])
-                if h_odd and a_odd:
-                    ws_map[ev_id] = WS_MatchData(
-                        match_id=ev_id,
+                od = _parse_espn_odds_list(item["odds"])
+                if od.get("home") and od.get("away"):
+                    ws_map[nk] = WS_MatchData(
+                        match_id=f"espn_{item['raw_id']}",
                         league=item["league"],
                         home_team=item["home"],
                         away_team=item["away"],
-                        home_odds=h_odd,
-                        draw_odds=d_odd,
-                        away_odds=a_odd,
-                        over_2_5=o25,
-                        under_2_5=u25,
+                        home_odds=od.get("home"),
+                        draw_odds=od.get("draw"),
+                        away_odds=od.get("away"),
+                        over_2_5=od.get("over_2.5"),
+                        under_2_5=od.get("under_2.5"),
+                        over_1_5=od.get("over_1.5"),
+                        under_1_5=od.get("under_1.5"),
+                        over_3_5=od.get("over_3.5"),
+                        under_3_5=od.get("under_3.5"),
                         commence_time=item["date"],
                     )
                 elif item["raw_id"] and item["slug"] != "all":
                     candidates_without_odds.append(item)
 
         if candidates_without_odds:
-            seen_raw = set()
+            seen_nk = set()
             unique_missing = []
             for it in candidates_without_odds:
-                if it["raw_id"] not in seen_raw and f"espn_{it['raw_id']}" not in ws_map:
-                    seen_raw.add(it["raw_id"])
+                nk = f"{normalize_name(it['home'])}__{normalize_name(it['away'])}"
+                if nk not in seen_nk and nk not in ws_map:
+                    seen_nk.add(nk)
                     unique_missing.append(it)
             summary_tasks = [_fetch_espn_event_summary_odds(client, it["slug"], it["raw_id"]) for it in unique_missing[:35]]
             summary_results = await asyncio.gather(*summary_tasks, return_exceptions=True)
             for it, s_odds in zip(unique_missing[:35], summary_results):
                 if not isinstance(s_odds, list) or not s_odds:
                     continue
-                h_odd, d_odd, a_odd, o25, u25 = _parse_espn_odds_list(s_odds)
-                if h_odd and a_odd:
-                    ev_id = f"espn_{it['raw_id']}"
-                    ws_map[ev_id] = WS_MatchData(
-                        match_id=ev_id,
+                od = _parse_espn_odds_list(s_odds)
+                if od.get("home") and od.get("away"):
+                    nk = f"{normalize_name(it['home'])}__{normalize_name(it['away'])}"
+                    ws_map[nk] = WS_MatchData(
+                        match_id=f"espn_{it['raw_id']}",
                         league=it["league"],
                         home_team=it["home"],
                         away_team=it["away"],
-                        home_odds=h_odd,
-                        draw_odds=d_odd,
-                        away_odds=a_odd,
-                        over_2_5=o25,
-                        under_2_5=u25,
+                        home_odds=od.get("home"),
+                        draw_odds=od.get("draw"),
+                        away_odds=od.get("away"),
+                        over_2_5=od.get("over_2.5"),
+                        under_2_5=od.get("under_2.5"),
+                        over_1_5=od.get("over_1.5"),
+                        under_1_5=od.get("under_1.5"),
+                        over_3_5=od.get("over_3.5"),
+                        under_3_5=od.get("under_3.5"),
                         commence_time=it["date"],
                     )
 
@@ -1368,8 +1514,15 @@ async def fetch_bzzoiro_free_odds(days_ahead: int = 3) -> list[WS_MatchData]:
                     a_odd = _f(ev.get("odds_away") or raw.get("odds_away") or ev.get("away_odds"))
                     o25 = _f(ev.get("odds_over_25") or raw.get("odds_over_25") or ev.get("over_2_5_odds"))
                     u25 = _f(ev.get("odds_under_25") or raw.get("odds_under_25") or ev.get("under_2_5_odds"))
+                    o15 = _f(ev.get("odds_over_15") or raw.get("odds_over_15") or ev.get("over_1_5_odds"))
+                    u15 = _f(ev.get("odds_under_15") or raw.get("odds_under_15") or ev.get("under_1_5_odds"))
+                    o35 = _f(ev.get("odds_over_35") or raw.get("odds_over_35") or ev.get("over_3_5_odds"))
+                    u35 = _f(ev.get("odds_under_35") or raw.get("odds_under_35") or ev.get("under_3_5_odds"))
                     b_yes = _f(ev.get("odds_btts_yes") or raw.get("odds_btts_yes"))
                     b_no = _f(ev.get("odds_btts_no") or raw.get("odds_btts_no"))
+                    dc_1x = _f(ev.get("odds_dc_1x") or raw.get("odds_dc_1x"))
+                    dc_x2 = _f(ev.get("odds_dc_x2") or raw.get("odds_dc_x2"))
+                    dc_12 = _f(ev.get("odds_dc_12") or raw.get("odds_dc_12"))
 
                     if h_odd and a_odd:
                         nk = f"{normalize_name(h)}__{normalize_name(a)}"
@@ -1384,8 +1537,15 @@ async def fetch_bzzoiro_free_odds(days_ahead: int = 3) -> list[WS_MatchData]:
                                 away_odds=a_odd,
                                 over_2_5=o25,
                                 under_2_5=u25,
+                                over_1_5=o15,
+                                under_1_5=u15,
+                                over_3_5=o35,
+                                under_3_5=u35,
                                 btts_yes=b_yes,
                                 btts_no=b_no,
+                                dc_1x=dc_1x,
+                                dc_x2=dc_x2,
+                                dc_12=dc_12,
                                 commence_time=str(ev.get("event_date") or ev.get("commence_time") or ""),
                             )
             except Exception:
@@ -1415,8 +1575,15 @@ async def fetch_rapidodds_odds() -> Tuple[list, str]:
                 if not existing.draw_odds and item.draw_odds: existing.draw_odds = item.draw_odds
                 if not existing.over_2_5 and item.over_2_5: existing.over_2_5 = item.over_2_5
                 if not existing.under_2_5 and item.under_2_5: existing.under_2_5 = item.under_2_5
+                if not existing.over_1_5 and item.over_1_5: existing.over_1_5 = item.over_1_5
+                if not existing.under_1_5 and item.under_1_5: existing.under_1_5 = item.under_1_5
+                if not existing.over_3_5 and item.over_3_5: existing.over_3_5 = item.over_3_5
+                if not existing.under_3_5 and item.under_3_5: existing.under_3_5 = item.under_3_5
                 if not existing.btts_yes and item.btts_yes: existing.btts_yes = item.btts_yes
                 if not existing.btts_no and item.btts_no: existing.btts_no = item.btts_no
+                if not existing.dc_1x and item.dc_1x: existing.dc_1x = item.dc_1x
+                if not existing.dc_x2 and item.dc_x2: existing.dc_x2 = item.dc_x2
+                if not existing.dc_12 and item.dc_12: existing.dc_12 = item.dc_12
             else:
                 ws_by_key[nk] = item
     except Exception as e:
@@ -1430,7 +1597,7 @@ async def fetch_rapidodds_odds() -> Tuple[list, str]:
                     params={
                         "apiKey": THE_ODDS_API_KEY,
                         "regions": "eu,uk",
-                        "markets": "h2h,totals",
+                        "markets": "h2h,totals,btts",
                         "oddsFormat": "decimal",
                     },
                 )
@@ -1442,11 +1609,13 @@ async def fetch_rapidodds_odds() -> Tuple[list, str]:
                             continue
                         home = ev.get("home_team", "")
                         away = ev.get("away_team", "")
-                        h_odd = d_odd = a_odd = o25 = u25 = None
+                        h_odd = d_odd = a_odd = None
+                        o15 = u15 = o25 = u25 = o35 = u35 = by = bn = None
 
                         for bk in ev.get("bookmakers", []):
                             for mkt in bk.get("markets", []):
-                                if mkt.get("key") == "h2h":
+                                mk_key = mkt.get("key")
+                                if mk_key == "h2h":
                                     for out in mkt.get("outcomes", []):
                                         if out.get("name") == home and not h_odd:
                                             h_odd = float(out["price"])
@@ -1454,23 +1623,36 @@ async def fetch_rapidodds_odds() -> Tuple[list, str]:
                                             a_odd = float(out["price"])
                                         elif out.get("name") == "Draw" and not d_odd:
                                             d_odd = float(out["price"])
-                                elif mkt.get("key") == "totals":
+                                elif mk_key == "totals":
                                     for out in mkt.get("outcomes", []):
-                                        if float(out.get("point", 0)) == 2.5:
-                                            if out.get("name") == "Over" and not o25:
-                                                o25 = float(out["price"])
-                                            elif out.get("name") == "Under" and not u25:
-                                                u25 = float(out["price"])
-                            if h_odd and a_odd and d_odd and o25 and u25:
-                                break
+                                        pt = float(out.get("point", 0))
+                                        if abs(pt - 1.5) < 0.01:
+                                            if out.get("name") == "Over" and not o15: o15 = float(out["price"])
+                                            elif out.get("name") == "Under" and not u15: u15 = float(out["price"])
+                                        elif abs(pt - 2.5) < 0.01:
+                                            if out.get("name") == "Over" and not o25: o25 = float(out["price"])
+                                            elif out.get("name") == "Under" and not u25: u25 = float(out["price"])
+                                        elif abs(pt - 3.5) < 0.01:
+                                            if out.get("name") == "Over" and not o35: o35 = float(out["price"])
+                                            elif out.get("name") == "Under" and not u35: u35 = float(out["price"])
+                                elif mk_key == "btts":
+                                    for out in mkt.get("outcomes", []):
+                                        if out.get("name") == "Yes" and not by: by = float(out["price"])
+                                        elif out.get("name") == "No" and not bn: bn = float(out["price"])
 
                         if h_odd and a_odd:
                             nk = f"{normalize_name(home)}__{normalize_name(away)}"
                             existing = ws_by_key.get(nk)
                             if existing:
                                 if not existing.draw_odds and d_odd: existing.draw_odds = d_odd
+                                if not existing.over_1_5 and o15: existing.over_1_5 = o15
+                                if not existing.under_1_5 and u15: existing.under_1_5 = u15
                                 if not existing.over_2_5 and o25: existing.over_2_5 = o25
                                 if not existing.under_2_5 and u25: existing.under_2_5 = u25
+                                if not existing.over_3_5 and o35: existing.over_3_5 = o35
+                                if not existing.under_3_5 and u35: existing.under_3_5 = u35
+                                if not existing.btts_yes and by: existing.btts_yes = by
+                                if not existing.btts_no and bn: existing.btts_no = bn
                             else:
                                 ws_by_key[nk] = WS_MatchData(
                                     match_id=str(ev.get("id", "")),
@@ -1482,10 +1664,16 @@ async def fetch_rapidodds_odds() -> Tuple[list, str]:
                                     away_odds=a_odd,
                                     over_2_5=o25,
                                     under_2_5=u25,
+                                    over_1_5=o15,
+                                    under_1_5=u15,
+                                    over_3_5=o35,
+                                    under_3_5=u35,
+                                    btts_yes=by,
+                                    btts_no=bn,
                                     commence_time=ev.get("commence_time", ""),
                                 )
                                 added += 1
-                    print(f"✅ The Odds API (1 req/jour) : +{added} matchs (crédits restants : {rem})")
+                    print(f"✅ The Odds API : +{added} matchs (crédits restants : {rem})")
         except Exception as e:
             print(f"⚠️ The Odds API erreur : {e}")
 
@@ -1495,7 +1683,7 @@ async def fetch_rapidodds_odds() -> Tuple[list, str]:
             for e in (events or []):
                 nk = f"{normalize_name(e['home_team'])}__{normalize_name(e['away_team'])}"
                 if nk not in ws_by_key and e.get("home_odds") and e.get("away_odds"):
-                    ws_by_key[nk] = WS_MatchData(e["match_id"], e.get("league", ""), e["home_team"], e["away_team"], e.get("home_odds"), e.get("draw_odds"), e.get("away_odds"), e.get("over_2_5"), e.get("under_2_5"), e.get("btts_yes"), e.get("btts_no"), e.get("commence_time", ""))
+                    ws_by_key[nk] = WS_MatchData(e["match_id"], e.get("league", ""), e["home_team"], e["away_team"], e.get("home_odds"), e.get("draw_odds"), e.get("away_odds"), e.get("over_2_5"), e.get("under_2_5"), btts_yes=e.get("btts_yes"), btts_no=e.get("btts_no"), commence_time=e.get("commence_time", ""))
         except Exception as e:
             print(f"⚠️ RapidOddsAPI erreur : {e}")
 
@@ -1511,10 +1699,17 @@ def inject_all_real_odds(pool, ws_matches):
                 if ws.home_odds: md.real_odds["home"] = ws.home_odds
                 if ws.draw_odds: md.real_odds["draw"] = ws.draw_odds
                 if ws.away_odds: md.real_odds["away"] = ws.away_odds
+                if ws.over_1_5: md.real_odds["over_1.5"] = ws.over_1_5
+                if ws.under_1_5: md.real_odds["under_1.5"] = ws.under_1_5
                 if ws.over_2_5: md.real_odds["over_2.5"] = ws.over_2_5
                 if ws.under_2_5: md.real_odds["under_2.5"] = ws.under_2_5
+                if ws.over_3_5: md.real_odds["over_3.5"] = ws.over_3_5
+                if ws.under_3_5: md.real_odds["under_3.5"] = ws.under_3_5
                 if ws.btts_yes: md.real_odds["btts_yes"] = ws.btts_yes
                 if ws.btts_no: md.real_odds["btts_no"] = ws.btts_no
+                if ws.dc_1x: md.real_odds["dc_1x"] = ws.dc_1x
+                if ws.dc_x2: md.real_odds["dc_x2"] = ws.dc_x2
+                if ws.dc_12: md.real_odds["dc_12"] = ws.dc_12
                 if ws.commence_time: md.kickoff = ws.commence_time
                 break
         _ensure_dixon_pred(md)
@@ -1523,7 +1718,7 @@ def inject_all_real_odds(pool, ws_matches):
     return matched
 
 # =====================================================================
-# ANALYSE TERRAIN EN DIRECT + AUDIT FINAL DU TICKET
+# ANALYSE TERRAIN EN DIRECT + CACHE JOURNALIER PAR MATCH
 # =====================================================================
 def _build_quant_analysis(md: MatchData, pick_label: str, proba_pct: float, odd: float) -> str:
     _ensure_dixon_pred(md)
@@ -1536,19 +1731,25 @@ def _build_quant_analysis(md: MatchData, pick_label: str, proba_pct: float, odd:
     elif la >= lh + 0.35:
         parts.append(f"{md.away} affiche une dynamique offensive supérieure en déplacement sur la pelouse de {md.home}.")
     else:
-        parts.append(f"Affiche équilibrée de {md.league} entre {md.home} et {md.away} où le rapport de force tactique reste très serré.")
+        parts.append(f"Affiche disputée de {md.league} entre {md.home} et {md.away} où le rapport de force reste maîtrisé.")
 
     h2h_note = " et l'historique des confrontations directes" if md.has_h2h else ""
-    parts.append(f"L'analyse des formes récentes{h2h_note} confirme la cohérence de ce scénario avec une probabilité estimée à {proba_pct:.1f}%.")
-    parts.append(f"À la cote de {odd:.2f}, l'option {pick_label} offre un compromis solide entre sécurité et rendement.")
+    parts.append(f"L'analyse des formes récentes{h2h_note} confirme la solidité de ce scénario avec une confiance estimée à {proba_pct:.1f}%.")
+    parts.append(f"À la cote réelle de {odd:.2f}, l'option {pick_label} offre un équilibre optimal entre sécurité et rendement.")
     return " ".join(parts)
 
 async def _fetch_gemini_analysis_for_match(client: httpx.AsyncClient, md: MatchData, use_live_search: bool = True) -> Optional[dict]:
+    today_str = datetime.now(TZ).strftime("%Y-%m-%d")
+    nk = f"{today_str}:{normalize_name(md.home)}__{normalize_name(md.away)}"
+    cached = STATE.get("analysis_cache", {}).get(nk)
+    if cached and isinstance(cached, dict) and cached.get("markets"):
+        return cached
+
     _ensure_dixon_pred(md)
     ctx: dict = {"use_live_search": use_live_search}
     if enrich_match_with_bzzoiro:
         try:
-            date_iso = parse_dt_safe(md.kickoff).strftime("%Y-%m-%d") if parse_dt_safe(md.kickoff) else datetime.now(TZ).strftime("%Y-%m-%d")
+            date_iso = parse_dt_safe(md.kickoff).strftime("%Y-%m-%d") if parse_dt_safe(md.kickoff) else today_str
             bzz_ctx = await enrich_match_with_bzzoiro(md.home, md.away, date_iso)
             if isinstance(bzz_ctx, dict):
                 ctx.update(bzz_ctx)
@@ -1566,7 +1767,7 @@ async def _fetch_gemini_analysis_for_match(client: httpx.AsyncClient, md: MatchD
     if predict_match_probas:
         pred = await predict_match_probas(client, md.home, md.away, md.league, md.kickoff, context=ctx)
         if pred and isinstance(pred, dict) and ("markets" in pred or pred.get("analysis")):
-            return {
+            res_obj = {
                 "markets": pred.get("markets", {}),
                 "analysis": str(pred.get("analysis") or "").strip(),
                 "recommended_market": str(pred.get("recommended_market") or ""),
@@ -1574,6 +1775,9 @@ async def _fetch_gemini_analysis_for_match(client: httpx.AsyncClient, md: MatchD
                 "briefing": str(pred.get("briefing") or ""),
                 "veto_pro": bool(pred.get("veto_pro", False)),
             }
+            STATE.setdefault("analysis_cache", {})[nk] = res_obj
+            save_json(ANALYSIS_CACHE_DB, STATE["analysis_cache"])
+            return res_obj
     return None
 
 async def _enrich_selected_legs_ai(combo: tuple | list, allow_soft_flags: bool = False) -> bool:
@@ -1584,14 +1788,13 @@ async def _enrich_selected_legs_ai(combo: tuple | list, allow_soft_flags: bool =
                 continue
             pick_label = c.get("type", "")
             mk = c.get("mk", "")
-            proba_pct = float(c.get("proba", 68.0))
+            proba_pct = float(c.get("proba", 72.0))
             odd = float(c.get("odds", 1.30))
 
             if is_reserve_team(md.home) or is_reserve_team(md.away) or not is_trusted_pro_league(md.league):
                 return False
 
             if mk == "under_2.5" and (odd < UNDER25_MIN_ODD or odd > UNDER25_MAX_ODD or odd >= 2.00):
-                print(f"  🛡️ Rejet final Under 2.5 ({md.home} vs {md.away}) : cote {odd} >= {UNDER25_MAX_ODD}")
                 return False
 
             if explain_selected_pick_with_gemini:
@@ -1615,17 +1818,15 @@ async def _enrich_selected_legs_ai(combo: tuple | list, allow_soft_flags: bool =
                         context=ctx,
                     )
                     if enriched:
-                        if not enriched.get("is_safe", True) and not allow_soft_flags and mk not in PROTECTIVE_VIP_MARKETS:
+                        if not enriched.get("is_safe", True) and not allow_soft_flags:
                             print(f"  🚩 Gemini rejette le pari '{pick_label}' sur {md.home} vs {md.away}")
                             return False
                         analysis_txt = clean_analysis_text(enriched.get("analysis", ""), 560)
                         if not allow_soft_flags and has_pro_red_flags(analysis_txt, md.league, mk, proba_pct)[0]:
-                            print(f"  🚩 Signal rouge dans l'analyse finale sur {md.home} vs {md.away}")
                             return False
                         if len(analysis_txt) >= 80:
                             c["ai"] = analysis_txt
-                            print(f"🧠 Audit terrain Gemini validé : {md.home} vs {md.away} -> {pick_label}")
-                            await asyncio.sleep(0.5)
+                            await asyncio.sleep(0.4)
                             continue
                 except Exception as e:
                     print(f"⚠️ Enrichissement ciblé ({md.home} vs {md.away}) : {e}")
@@ -1643,7 +1844,7 @@ async def _enrich_selected_legs_ai(combo: tuple | list, allow_soft_flags: bool =
 
 async def _enrich_single_pass(targets, pass_num):
     results = {}
-    sem = asyncio.Semaphore(4)
+    sem = asyncio.Semaphore(3)
     use_search = (pass_num == 1)
 
     async def _worker(client: httpx.AsyncClient, md: MatchData):
@@ -1675,7 +1876,7 @@ async def _enrich_single_pass(targets, pass_num):
     return results
 
 # =====================================================================
-# MOTEUR EXCLUSIF VIP UNIQUE : CONSCIENCE TERRAIN + GARANTIE 3 PALIERS
+# MOTEUR EXCLUSIF VIP UNIQUE : HAUTE CONFIANCE + ANTI-DOUBLONS STRICT
 # =====================================================================
 MARKET_META = {
     "victoire_home": ("home", "result", lambda h, a: f"Victoire {h} (1)"),
@@ -1715,15 +1916,14 @@ def _build_auth_coupon(combo, subtitle, quality) -> Coupon:
 
 def _determine_match_scenario_pick(md: MatchData, tier: int = 1) -> Optional[dict]:
     """
-    tier=1 : Élite Pro (confiance >= 66%, cote leg >= 1.24, zéro drapeau rouge)
-    tier=2 : Tactique Ajusté (confiance >= 61%, cote leg >= 1.18, marchés protecteurs)
-    tier=3 : Garantie Jour de Match (confiance >= 56%, cote leg >= 1.14, meilleur angle sûr du match)
+    tier=1 : Élite Haute Confiance (>= 72% sur DC/Buts, >= 74% sur Victoire sèche, veto respecté)
+    tier=2 : Tactique Sécurisé (>= 69% sur marchés protecteurs uniquement, veto respecté)
     """
     if not is_trusted_pro_league(md.league):
         return None
     if is_reserve_team(md.home) or is_reserve_team(md.away):
         return None
-    if getattr(md, "veto_pro", False) and tier < 3:
+    if getattr(md, "veto_pro", False):
         return None
 
     _ensure_dixon_pred(md)
@@ -1759,39 +1959,37 @@ def _determine_match_scenario_pick(md: MatchData, tier: int = 1) -> Optional[dic
 
     scenario_candidates = []
 
-    # 1. Priorité aux choix tactiques de la conscience Gemini
     for bonus_fit, mk_choice in ((5, getattr(md, "recommended_market", "")), (4, getattr(md, "secondary_market", ""))):
         if mk_choice in MARKET_META and mk_choice in prob_map:
             odd_key, family, lbl_fn = MARKET_META[mk_choice]
             prob, em = prob_map[mk_choice]
             scenario_candidates.append((mk_choice, odd_key, family, lbl_fn(md.home, md.away), prob, em, bonus_fit))
 
-    # 2. Scénarios sportifs complémentaires
-    if p_home >= 0.65 and (p_home - p_away) >= 0.30:
+    if p_home >= 0.72 and (p_home - p_away) >= 0.35:
         scenario_candidates.append(("victoire_home", "home", "result", f"Victoire {md.home} (1)", p_home, em_h, 3))
-    if p_home >= p_away and (g_a == 0 or g_h >= g_a - 0.05):
+    if p_home >= p_away + 0.08 and (g_a == 0 or g_h >= g_a):
         scenario_candidates.append(("double_chance_1X", "dc_1x", "dc", f"Double Chance {md.home} ou Nul (1X)", p_1x, em_1x, 3))
 
-    if p_away >= 0.66 and (p_away - p_home) >= 0.32:
+    if p_away >= 0.72 and (p_away - p_home) >= 0.35:
         scenario_candidates.append(("victoire_away", "away", "result", f"Victoire {md.away} (2)", p_away, em_a, 3))
-    if p_away > p_home and (g_h == 0 or g_a >= g_h - 0.05):
+    if p_away >= p_home + 0.08 and (g_h == 0 or g_a >= g_h):
         scenario_candidates.append(("double_chance_X2", "dc_x2", "dc", f"Double Chance Nul ou {md.away} (X2)", p_x2, em_x2, 3))
 
-    if xg_total >= 2.45 or p_o15 >= 0.72:
+    if xg_total >= 2.55 or p_o15 >= 0.76:
         scenario_candidates.append(("over_1.5", "over_1.5", "goals", "Plus de 1.5 buts", p_o15, em_o15, 2))
-    if xg_total >= 2.75 or p_o25 >= 0.64:
+    if xg_total >= 2.85 or p_o25 >= 0.70:
         scenario_candidates.append(("over_2.5", "over_2.5", "goals", "Plus de 2.5 buts", p_o25, em_o25, 2))
-    if p_btts >= 0.62:
+    if p_btts >= 0.68:
         scenario_candidates.append(("btts_yes", "btts_yes", "goals", "Les deux équipes marquent (BTTS Oui)", p_btts, em_btts, 2))
-    if xg_total <= 2.55 or p_u35 >= 0.72:
+    if xg_total <= 2.45 or p_u35 >= 0.75:
         scenario_candidates.append(("under_3.5", "under_3.5", "goals", "Moins de 3.5 buts", p_u35, em_u35, 2))
-    if xg_total <= 2.15 and p_u25 >= (UNDER25_MIN_PROBA / 100.0):
+    if xg_total <= 2.10 and p_u25 >= (UNDER25_MIN_PROBA / 100.0):
         scenario_candidates.append(("under_2.5", "under_2.5", "goals", "Moins de 2.5 buts", p_u25, em_u25, 1))
-    if p_draw <= 0.26 and p_12 >= 0.71:
+    if p_draw <= 0.25 and p_12 >= 0.74:
         scenario_candidates.append(("double_chance_12", "dc_12", "dc12", "Une équipe gagne (12)", p_12, em_12, 2))
 
-    min_leg_odd = ODDS3_MIN_COTE_LEG if tier == 1 else (1.18 if tier == 2 else 1.13)
-    min_proba_override = None if tier == 1 else (60.0 if tier == 2 else 55.0)
+    min_leg_odd = ODDS3_MIN_COTE_LEG if tier == 1 else 1.20
+    min_proba_override = None if tier == 1 else 69.0
     relaxed = (tier >= 2)
 
     best_pick = None
@@ -1804,18 +2002,20 @@ def _determine_match_scenario_pick(md: MatchData, tier: int = 1) -> Optional[dic
         seen_mk.add(mk)
         proba_pct = prob * 100.0
 
-        if tier == 1 and emoji == "⚠️":
+        if tier == 2 and mk not in PROTECTIVE_VIP_MARKETS:
+            continue
+        if emoji == "⚠️":
             continue
         if not passes_auth_proba_filter(proba_pct, mk, min_override=min_proba_override):
             continue
 
-        if tier < 3:
-            is_trap, trap_reason = has_pro_red_flags(md.analysis, md.league, mk, proba_pct)
-            if is_trap:
-                STATE["rejections"]["pro_trap"] += 1
-                print(f"  🚩 Pro-Filter rejet ({md.home} vs {md.away} • {label}) : '{trap_reason}'")
-                continue
+        is_trap, trap_reason = has_pro_red_flags(md.analysis, md.league, mk, proba_pct)
+        if is_trap:
+            STATE["rejections"]["pro_trap"] += 1
+            print(f"  🚩 Pro-Filter rejet ({md.home} vs {md.away} • {label}) : '{trap_reason}'")
+            continue
 
+        # Vérification stricte d'une VRAIE cote bookmaker sur le marché exact
         real_odd = md.real_odds.get(odd_key)
         if not real_odd or float(real_odd) <= 1.01:
             STATE["rejections"]["no_real_odds"] += 1
@@ -1834,7 +2034,7 @@ def _determine_match_scenario_pick(md: MatchData, tier: int = 1) -> Optional[dic
             continue
 
         consensus_val = 2 if emoji == "🤝🤝" else (1 if emoji == "🤝" else 0)
-        odd_fit = 1 if (1.26 <= odd <= 1.78 and mk != "under_2.5") else 0
+        odd_fit = 1 if (1.25 <= odd <= 1.75 and mk != "under_2.5") else 0
         score = (scenario_fit + consensus_val + odd_fit, round(proba_pct, 1))
         if score > best_score:
             best_score = score
@@ -1859,27 +2059,31 @@ def _determine_match_scenario_pick(md: MatchData, tier: int = 1) -> Optional[dic
     return best_pick
 
 def _valid_pro_combo(combo, relaxed: bool = False) -> bool:
+    # Anti-doublon strict par clé normalisée ET par correspondance d'équipes
     if len({c["norm_key"] for c in combo}) != len(combo):
         return False
+    for i in range(len(combo)):
+        for j in range(i + 1, len(combo)):
+            if is_same_fixture(combo[i]["home"], combo[i]["away"], combo[j]["home"], combo[j]["away"]):
+                return False
+
     if not relaxed:
         if sum(1 for c in combo if c["family"] == "goals") > 1:
             return False
         if sum(1 for c in combo if c.get("mk") == "victoire_away") > 1:
             return False
-        if not any(c["proba"] >= 69.0 for c in combo):
+        if not any(c["proba"] >= 74.0 for c in combo):
             return False
     return True
 
 async def build_exclusive_vip_auth_coupon(enriched_pool: List[MatchData]) -> Tuple[Optional[Coupon], set]:
     tiers = [
         (1, ODDS3_AUTH_MIN_COTE, ODDS3_AUTH_MAX_COTE, AUTH_MIN_COMBINED_PROB, False, 96),
-        (2, 1.85, 3.80, 0.24, True, 91),
-        (3, 1.50, 4.20, 0.18, True, 86),
+        (2, 1.85, 3.80, 0.36, True, 91),
     ]
 
     for tier, min_c, max_c, min_cp, relaxed, quality in tiers:
         vip_candidates = []
-        seen_nk = set()
         for md in enriched_pool:
             if not md.home or not md.away or not is_match_today(md.kickoff):
                 continue
@@ -1887,20 +2091,18 @@ async def build_exclusive_vip_auth_coupon(enriched_pool: List[MatchData]) -> Tup
                 continue
             if is_reserve_team(md.home) or is_reserve_team(md.away):
                 continue
-            nk = f"{normalize_name(md.home)}__{normalize_name(md.away)}"
-            if nk in seen_nk:
+            if any(is_same_fixture(md.home, md.away, ex["home"], ex["away"]) for ex in vip_candidates):
                 continue
 
             safe_pick = _determine_match_scenario_pick(md, tier=tier)
             if safe_pick:
-                seen_nk.add(nk)
                 vip_candidates.append(safe_pick)
 
         vip_candidates.sort(
             key=lambda x: (x.get("mk") != "under_2.5", compute_stakes_score(x["league"], x["ai"]), x["proba"]),
             reverse=True,
         )
-        top_pool = vip_candidates[:28]
+        top_pool = vip_candidates[:24]
 
         valid_combos = []
         for r in (2, 3):
@@ -1912,7 +2114,7 @@ async def build_exclusive_vip_auth_coupon(enriched_pool: List[MatchData]) -> Tup
                 tot_o = round(math.prod(c["odds"] for c in combo), 2)
                 tot_p = math.prod(c["proba"] / 100.0 for c in combo)
                 if min_c <= tot_o <= max_c and tot_p >= min_cp:
-                    if tier < 3 and not coupon_passes_ev(tot_o, tot_p, has_real_odds=True, relaxed=relaxed):
+                    if not coupon_passes_ev(tot_o, tot_p, has_real_odds=True, relaxed=relaxed):
                         continue
                     under25_count = sum(1 for c in combo if c.get("mk") == "under_2.5")
                     avg_conf = sum(c["proba"] for c in combo) / len(combo)
@@ -1921,7 +2123,7 @@ async def build_exclusive_vip_auth_coupon(enriched_pool: List[MatchData]) -> Tup
 
         valid_combos.sort(key=lambda item: item[0], reverse=True)
         for _, combo in valid_combos[:5]:
-            is_clean = await _enrich_selected_legs_ai(combo, allow_soft_flags=(tier >= 2))
+            is_clean = await _enrich_selected_legs_ai(combo, allow_soft_flags=False)
             if not is_clean:
                 continue
             locked_keys = {c["norm_key"] for c in combo}
@@ -1958,6 +2160,7 @@ def build_mtft_coupon(pool, locked_keys: set):
         if nkey in locked_keys: continue
         if not md.home or not md.away or not md.dixon_pred or not is_match_today(md.kickoff): continue
         if not is_trusted_pro_league(md.league) or is_reserve_team(md.home) or is_reserve_team(md.away): continue
+        if any(is_same_fixture(md.home, md.away, ex["md"].home, ex["md"].away) for ex in picks): continue
         is_trap, _ = has_pro_red_flags(md.analysis, md.league)
         if is_trap: continue
 
@@ -1969,7 +2172,7 @@ def build_mtft_coupon(pool, locked_keys: set):
 
         fav_mk = "victoire_home" if best_p == "V1/V1" else "victoire_away"
         fav_consensus, _, _, _, emoji = compute_probability(md, fav_mk)
-        if emoji == "⚠️" or fav_consensus < 0.60:
+        if emoji == "⚠️" or fav_consensus < 0.62:
             continue
 
         odd = round(max(1.55, (1.0 / best_prob) * 0.93), 2)
@@ -1993,6 +2196,7 @@ def build_draw_coupon(pool, locked_keys: set):
         if nkey in locked_keys: continue
         if not md.home or not md.away or not is_match_today(md.kickoff): continue
         if not is_trusted_pro_league(md.league) or is_reserve_team(md.home) or is_reserve_team(md.away): continue
+        if any(is_same_fixture(md.home, md.away, ex.home, ex.away) for ex in candidates): continue
         is_trap, _ = has_pro_red_flags(md.analysis, md.league)
         if is_trap: continue
 
@@ -2017,7 +2221,7 @@ def build_draw_coupon(pool, locked_keys: set):
     return Coupon("Match Nul", f"Sélection Pro • {len(top3)} nuls", "🤝", top3, co, cp, is_list=True)
 
 # =====================================================================
-# SCAN GLOBAL PROGRESSIF PAR VAGUES (ANALYSE TERRAIN + GARANTIE TICKET)
+# SCAN GLOBAL PROGRESSIF PAR VAGUES (DÉDOUBLONNAGE STRICT + STABILITÉ)
 # =====================================================================
 async def scan(force: bool = False) -> bool:
     async with STATE["scan_lock"]:
@@ -2025,6 +2229,11 @@ async def scan(force: bool = False) -> bool:
         if not force and load_daily_cache(today_str):
             print(f"📦 Cache journalier actif ({today_str}) : {len(STATE['coupons'])} coupons chargés sans rescan.")
             return False
+
+        # Nettoyage des analyses des jours précédents
+        STATE["analysis_cache"] = {
+            k: v for k, v in load_json(ANALYSIS_CACHE_DB, {}).items() if k.startswith(f"{today_str}:")
+        }
 
         ws_matches, odds_status = await fetch_rapidodds_odds()
         
@@ -2038,35 +2247,42 @@ async def scan(force: bool = False) -> bool:
             try: infer_odds = await fetch_infer_odds([{"event_id": b["event_id"], "home": b["home"], "away": b["away"], "kickoff": b.get("kickoff", "")} for b in bzz_preds])
             except: pass
 
-        base_pool = []
-        seen_pool_keys = set()
+        base_pool: List[MatchData] = []
         for bz in (bzz_preds or []):
+            if any(is_same_fixture(bz["home"], bz["away"], ex.home, ex.away) for ex in base_pool):
+                continue
             base_odds = dict(infer_odds.get(bz["event_id"], {}))
             base_odds.update(bz.get("real_odds", {}))
             md = MatchData(bz["event_id"], bz.get("league", ""), bz["home"], bz["away"], bz.get("kickoff", ""), base_odds, bz.get("bzz_markets", {}), bz.get("bzz_confidence", 0))
             _ensure_dixon_pred(md)
             base_pool.append(md)
-            seen_pool_keys.add(f"{normalize_name(md.home)}__{normalize_name(md.away)}")
 
         for ws in ws_matches:
-            nk = f"{normalize_name(ws.home_team)}__{normalize_name(ws.away_team)}"
-            if nk in seen_pool_keys:
+            if any(is_same_fixture(ws.home_team, ws.away_team, ex.home, ex.away) for ex in base_pool):
                 continue
             r_odds = {}
             if ws.home_odds: r_odds["home"] = ws.home_odds
             if ws.draw_odds: r_odds["draw"] = ws.draw_odds
             if ws.away_odds: r_odds["away"] = ws.away_odds
+            if ws.over_1_5: r_odds["over_1.5"] = ws.over_1_5
+            if ws.under_1_5: r_odds["under_1.5"] = ws.under_1_5
             if ws.over_2_5: r_odds["over_2.5"] = ws.over_2_5
             if ws.under_2_5: r_odds["under_2.5"] = ws.under_2_5
+            if ws.over_3_5: r_odds["over_3.5"] = ws.over_3_5
+            if ws.under_3_5: r_odds["under_3.5"] = ws.under_3_5
+            if ws.btts_yes: r_odds["btts_yes"] = ws.btts_yes
+            if ws.btts_no: r_odds["btts_no"] = ws.btts_no
+            if ws.dc_1x: r_odds["dc_1x"] = ws.dc_1x
+            if ws.dc_x2: r_odds["dc_x2"] = ws.dc_x2
+            if ws.dc_12: r_odds["dc_12"] = ws.dc_12
             md = MatchData(ws.match_id, ws.league, ws.home_team, ws.away_team, ws.commence_time, r_odds, {}, 70.0)
             _ensure_dixon_pred(md)
             base_pool.append(md)
-            seen_pool_keys.add(nk)
 
         matched = 0
         if base_pool:
             matched = inject_all_real_odds(base_pool, ws_matches)
-            print(f"⏰ Total matchs avec vraies cotes : {matched}/{len(base_pool)}")
+            print(f"⏰ Total matchs uniques avec vraies cotes : {matched}/{len(base_pool)}")
             major_pool = []
             minor_dropped = 0
             for md in base_pool:
@@ -2075,9 +2291,11 @@ async def scan(force: bool = False) -> bool:
                 if not is_trusted_pro_league(md.league) or is_reserve_team(md.home) or is_reserve_team(md.away):
                     minor_dropped += 1
                     continue
+                if any(is_same_fixture(md.home, md.away, ex.home, ex.away) for ex in major_pool):
+                    continue
                 major_pool.append(md)
             base_pool = major_pool
-            print(f"🏆 Matchs retenus (Grands Championnats sans réserves) : {len(base_pool)} (écartés : {minor_dropped})")
+            print(f"🏆 Matchs uniques retenus (Grands Championnats) : {len(base_pool)} (écartés : {minor_dropped})")
             base_pool.sort(key=prescore_match, reverse=True)
 
         if ws_matches or matched > 0:
@@ -2101,7 +2319,6 @@ async def scan(force: bool = False) -> bool:
             await _enrich_single_pass(wave_batch, 1)
             enriched_pool.extend(wave_batch)
 
-            # Au palier 1 sur la vague 1 ; si non trouvé, continue sur la vague suivante avant d'ouvrir les paliers 2 et 3
             if start_idx + GEMINI_WAVE_SIZE >= max_targets or wave_num >= 2:
                 coupon_auth, locked_vip_keys = await build_exclusive_vip_auth_coupon(enriched_pool)
                 if coupon_auth:
@@ -2162,7 +2379,7 @@ async def broadcast_after_scan():
     mode_label = "🟢 LIVE" if mode == "live" else "🟡 IA CALIBRÉ" if mode == "fallback" else "⚪ ?"
     vip_coupons = [c for c in STATE["coupons"] if c.name == "Odds +3 AUTH"]
     if not vip_coupons:
-        msg = f"<b>📭 Aucun match majeur disponible sur le créneau restant</b>\n<i>(Réessaie à l'ouverture de la prochaine journée)</i>"
+        msg = f"<b>📭 Aucun match haute confiance disponible sur le créneau restant</b>\n<i>(Réessaie à l'ouverture de la prochaine journée)</i>"
     else:
         c = vip_coupons[0]
         msg = f"<b>🔔 TICKET VIP DU JOUR !</b>\n<i>Mode : {mode_label}</i>\n\n{c.emoji} <b>{c.name}</b> • {len(c.legs)} paris • Cote <b>{c.combined_odds}</b>"
@@ -2190,7 +2407,7 @@ def format_coupon(c):
             format_header(), "",
             f"<b>{c.emoji} {c.name.upper()}</b>",
             f"<i>{c.subtitle}</i>", "",
-            "⏳ <i>Tous les matchs de ce coupon ont déjà démarré. Lance /rescan pour générer le ticket du soir.</i>", "",
+            "⏳ <i>Tous les matchs de ce coupon ont déjà démarré. Lance /rescan pour générer le ticket suivant.</i>", "",
             f"<i>{PUBLIC_FOOTER}</i>",
         ])
 
@@ -2286,7 +2503,7 @@ async def start_cmd(m: Message):
             f"• /genkey <code>[jours] [nb]</code> — Créer clé(s) VIP\n"
             f"• /vip — Liste des abonnés & clés\n"
             f"• /delvip <code>ID</code> — Révoquer un abonné\n"
-            f"• /bilan — Vérifier scores & voir le ROI\n"
+            f"• /bilan — Résultats par match & ROI\n"
             f"• /scan • /rescan"
         )
     elif is_subscribed(m.from_user.id):
@@ -2311,7 +2528,7 @@ async def semaine_cmd(m: Message):
         m,
         f"⏳ <b>Analyse Pro Multi-Jours en cours...</b>\n"
         f"📅 Période : <b>{period_label}</b> • 🎯 Objectif : <b>Top {limit} matchs</b>\n"
-        f"<i>Analyse terrain en direct + cotes bookmakers (patiente ~30 sec)...</i>",
+        f"<i>Analyse terrain en direct + vraies cotes bookmakers (patiente ~30 sec)...</i>",
     )
 
     picks = await analyze_weekly_top_matches(
@@ -2335,7 +2552,11 @@ async def semaine_cmd(m: Message):
             continue
         if is_reserve_team(p.get("home", "")) or is_reserve_team(p.get("away", "")):
             continue
+        if any(is_same_fixture(p.get("home", ""), p.get("away", ""), ex.get("home", ""), ex.get("away", "")) for ex in filtered_picks):
+            continue
         prob_pct = float(p.get("proba", 0))
+        if prob_pct < 70.0:
+            continue
         is_trap, _ = has_pro_red_flags(p.get("ai", ""), p.get("league", ""), "", prob_pct)
         if is_trap:
             continue
@@ -2354,7 +2575,7 @@ async def semaine_cmd(m: Message):
     filtered_picks.sort(key=lambda x: (x.get("_stakes", 0), x.get("proba", 0)), reverse=True)
 
     if not filtered_picks:
-        await safe_answer(m, f"📭 Aucun match majeur trouvé pour la période <b>{period_label}</b>.")
+        await safe_answer(m, f"📭 Aucun match haute confiance trouvé pour la période <b>{period_label}</b>.")
         return
 
     total_odd = round(math.prod(p["odd"] for p in filtered_picks), 2)
@@ -2365,7 +2586,7 @@ async def semaine_cmd(m: Message):
         f"<b>📅 TOP {len(filtered_picks)} MATCHS • {period_label.upper()}</b>",
         f"<b>🎫 COTE COMBINÉE : {total_odd} • 💎 EV : {total_ev:.2f}</b>",
         f"<b>━━━━━━━━━━━━━━━━━━━━━━━</b>",
-        f"<i>Grands championnats uniquement • Analyse terrain</i>\n",
+        f"<i>Grands championnats • Vraies cotes • Haute confiance</i>\n",
     ]
     for i, p in enumerate(filtered_picks, 1):
         odd_tag = f"<b>{p['odd']}</b>"
@@ -2458,7 +2679,7 @@ async def b_odds3(m: Message):
     if c:
         await safe_answer(m, format_coupon(c))
     else:
-        await safe_answer(m, "📭 Aucun match majeur restant aujourd'hui. Lance /rescan à l'ouverture des prochains matchs.")
+        await safe_answer(m, "📭 Aucun match haute confiance restant aujourd'hui. Lance /rescan à l'ouverture des prochains matchs.")
 
 @dp.message(F.text == BTN_MTFT)
 async def b_mtft(m: Message):
@@ -2479,7 +2700,7 @@ async def b_draw(m: Message):
 async def b_bilan(m: Message):
     if m.from_user.id != ADMIN_ID:
         return
-    await safe_answer(m, "⏳ <i>Vérification des scores (Bzzoiro + ESPN) en cours...</i>")
+    await safe_answer(m, "⏳ <i>Vérification des scores finaux (Bzzoiro + ESPN) en cours...</i>")
     await verify_pending_scores(notify=False)
     await safe_answer(m, format_bilan_report())
 
@@ -2506,7 +2727,7 @@ async def b_scan(m: Message):
             record_coupons(STATE["coupons"], datetime.now(TZ).strftime("%Y-%m-%d"))
             await broadcast_after_scan()
         else:
-            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour forcer une nouvelle analyse terrain.</i>")
+            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour actualiser après le début des matchs.</i>")
 
 @dp.message(Command("scan"))
 async def scan_cmd(m: Message):
@@ -2517,12 +2738,12 @@ async def scan_cmd(m: Message):
             record_coupons(STATE["coupons"], datetime.now(TZ).strftime("%Y-%m-%d"))
             await broadcast_after_scan()
         else:
-            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour forcer une nouvelle analyse terrain.</i>")
+            await safe_answer(m, f"📦 <b>Cache journalier actif</b> ({len(STATE['coupons'])} coupon(s) figé(s) pour aujourd'hui).\n<i>Utilise /rescan pour actualiser après le début des matchs.</i>")
 
 @dp.message(Command("rescan"))
 async def rescan_cmd(m: Message):
     if m.from_user.id == ADMIN_ID:
-        await safe_answer(m, "🔄 <b>Rescan forcé en cours</b> (Briefing terrain en direct + sélection tactique)...")
+        await safe_answer(m, "🔄 <b>Actualisation en cours</b> (Analyse terrain stable + vraies cotes + anti-doublon)...")
         await scan(force=True)
         record_coupons(STATE["coupons"], datetime.now(TZ).strftime("%Y-%m-%d"))
         await broadcast_after_scan()
@@ -2580,6 +2801,7 @@ async def lifespan(app):
     STATE["tracker"] = load_json(LOCAL_DB, {"coupons": []})
     STATE["keys"] = load_json(KEYS_DB, {})
     STATE["users"] = load_json(USERS_DB, {})
+    STATE["analysis_cache"] = load_json(ANALYSIS_CACHE_DB, {})
     STATE["ready"] = True
     today_str = datetime.now(TZ).strftime("%Y-%m-%d")
     if load_daily_cache(today_str):
@@ -2589,7 +2811,7 @@ async def lifespan(app):
 
     scheduler = AsyncIOScheduler(timezone=TZ)
     scheduler.add_job(daily_broadcast, CronTrigger(hour=NOTIFY_HOUR, minute=NOTIFY_MINUTE, timezone=TZ), id="daily")
-    scheduler.add_job(periodic_score_check, IntervalTrigger(minutes=45), id="score_check")
+    scheduler.add_job(periodic_score_check, IntervalTrigger(minutes=30), id="score_check")
     scheduler.start()
 
     async def run_polling():
